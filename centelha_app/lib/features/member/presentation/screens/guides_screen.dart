@@ -32,6 +32,8 @@ class GuidesScreen extends ConsumerWidget {
       builder: (ctx) {
         return Consumer(
           builder: (ctx, sheetRef, _) {
+            final p = ctx.palette;
+            final readable = p.readableAccent(guide.accentColor);
             final isSaving =
                 sheetRef.watch(memberActionControllerProvider).isLoading;
             return Padding(
@@ -43,7 +45,7 @@ class GuidesScreen extends ConsumerWidget {
               child: GlassCard(
                 showRainbowTopBar: true,
                 accentColor: guide.accentColor,
-                fillColor: AppColors.bgElevated.withValues(alpha: 0.94),
+                fillColor: p.bgElevated.withValues(alpha: 0.96),
                 padding: const EdgeInsets.all(22),
                 child: Form(
                   key: formKey,
@@ -58,11 +60,13 @@ class GuidesScreen extends ConsumerWidget {
                             height: 42,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: guide.accentColor.withValues(alpha: 0.18),
+                              color: guide.accentColor.withValues(
+                                alpha: p.isDark ? 0.18 : 0.14,
+                              ),
                             ),
                             child: Icon(
                               guide.icon,
-                              color: guide.accentColor,
+                              color: readable,
                               size: 22,
                             ),
                           ),
@@ -73,16 +77,17 @@ class GuidesScreen extends ConsumerWidget {
                               children: [
                                 Text(
                                   guide.falangeName,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
+                                    color: p.textPrimary,
                                   ),
                                 ),
-                                const Text(
+                                Text(
                                   'Editar nome do Guia Espiritual',
                                   style: TextStyle(
                                     fontSize: 12.5,
-                                    color: AppColors.textMuted,
+                                    color: p.textMuted,
                                   ),
                                 ),
                               ],
@@ -141,8 +146,7 @@ class GuidesScreen extends ConsumerWidget {
                                       ) ??
                                       'Erro ao salvar guia.',
                                 ),
-                                backgroundColor:
-                                    AppColors.danger.withValues(alpha: 0.9),
+                                backgroundColor: AppColors.danger,
                               ),
                             );
                           }
@@ -162,11 +166,12 @@ class GuidesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
     final bundleAsync = ref.watch(memberBundleProvider);
 
     return RefreshIndicator(
       color: AppColors.rainbowGreen,
-      backgroundColor: AppColors.bgElevated,
+      backgroundColor: p.bgElevated,
       onRefresh: () => ref.refresh(memberBundleProvider.future),
       child: bundleAsync.when(
         loading: () => const Center(
@@ -214,12 +219,13 @@ class GuidesScreen extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Meus Guias de Trabalho',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
+                              color: p.textPrimary,
                             ),
                           ),
                         ),
@@ -230,11 +236,11 @@ class GuidesScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Toque no ícone de edição em qualquer falange para atualizar o nome do seu guia diretamente no banco da casa.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.textSecondary,
+                        color: p.textSecondary,
                         height: 1.4,
                       ),
                     ),
@@ -249,85 +255,91 @@ class GuidesScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               ...bundle.guides.map(
-                (guide) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: GlassCard(
-                    accentColor: guide.accentColor,
-                    onTap: () => _openEditGuideSheet(context, ref, bundle, guide),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 15,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            color: guide.accentColor.withValues(alpha: 0.16),
-                            border: Border.all(
-                              color: guide.accentColor.withValues(alpha: 0.45),
+                (guide) {
+                  final readable = p.readableAccent(guide.accentColor);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: GlassCard(
+                      accentColor: guide.accentColor,
+                      onTap: () =>
+                          _openEditGuideSheet(context, ref, bundle, guide),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 15,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              color: guide.accentColor.withValues(
+                                alpha: p.isDark ? 0.16 : 0.13,
+                              ),
+                              border: Border.all(
+                                color: guide.accentColor.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Icon(
+                              guide.icon,
+                              color: readable,
+                              size: 22,
                             ),
                           ),
-                          child: Icon(
-                            guide.icon,
-                            color: guide.accentColor,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                guide.falangeName,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: guide.accentColor,
-                                  letterSpacing: 0.2,
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  guide.falangeName,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: readable,
+                                    letterSpacing: 0.2,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                guide.isDefined
-                                    ? guide.guideName
-                                    : (guide.guideName.trim().isNotEmpty
-                                        ? guide.guideName.trim()
-                                        : 'Toque para informar o guia'),
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: guide.isDefined
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: guide.isDefined
-                                      ? AppColors.textPrimary
-                                      : AppColors.textMuted,
+                                const SizedBox(height: 3),
+                                Text(
+                                  guide.isDefined
+                                      ? guide.guideName
+                                      : (guide.guideName.trim().isNotEmpty
+                                          ? guide.guideName.trim()
+                                          : 'Toque para informar o guia'),
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: guide.isDefined
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: guide.isDefined
+                                        ? p.textPrimary
+                                        : p.textMuted,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: Colors.white.withValues(alpha: 0.08),
-                            border: Border.all(color: AppColors.glassBorder),
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              color: p.chipFill,
+                              border: Border.all(color: p.glassBorder),
+                            ),
+                            child: Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: p.textSecondary,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.edit_outlined,
-                            size: 18,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ],
           );

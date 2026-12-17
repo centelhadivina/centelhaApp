@@ -42,7 +42,7 @@ class RainbowButton extends StatelessWidget {
               ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.rainbowIndigo.withValues(alpha: 0.36),
+              color: AppColors.rainbowIndigo.withValues(alpha: 0.30),
               blurRadius: 18,
               offset: const Offset(0, 8),
             ),
@@ -107,14 +107,22 @@ class GlassOutlineButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = accentColor ?? AppColors.textPrimary;
+    final p = context.palette;
+    final color = accentColor != null
+        ? p.readableAccent(accentColor!)
+        : p.textPrimary;
+
     return Container(
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: Colors.white.withValues(alpha: 0.06),
+        color: p.isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : (accentColor ?? p.textPrimary).withValues(alpha: 0.07),
         border: Border.all(
-          color: (accentColor ?? Colors.white).withValues(alpha: 0.28),
+          color: (accentColor ?? p.textPrimary).withValues(
+            alpha: p.isDark ? 0.34 : 0.38,
+          ),
         ),
       ),
       child: Material(

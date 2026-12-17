@@ -99,6 +99,7 @@ class AuthRemoteDataSource {
         email: cleanEmail,
         password: password,
         data: {
+          'origem_conta': 'app_centelha',
           'numero_cadastro': member.numeroCadastro,
           'cadastro_id': member.cadastroId,
           'nome': member.nome,
@@ -113,7 +114,8 @@ class AuthRemoteDataSource {
         throw Exception('Não foi possível criar o acesso. Tente novamente.');
       }
 
-      // Atualiza o e-mail no cadastro se necessário (best-effort)
+      // Nunca grava em `usuarios_sistema` (exclusivo da Cláudia) nem força
+      // upsert em `profiles` (gerenciado pelo trigger do sistema de consultas).
       if (response.session != null) {
         try {
           await _client
@@ -122,10 +124,12 @@ class AuthRemoteDataSource {
               .eq('id', member.cadastroId);
         } catch (_) {}
 
+        // Vincula na tabela dedicada do app (se criada via SQL de políticas)
         try {
-          await _client.from('profiles').upsert({
-            'id': user.id,
-            'name': member.nome,
+          await _client.from('app_usuarios').insert({
+            'user_id': user.id,
+            'cadastro_id': member.cadastroId,
+            'numero_cadastro': member.numeroCadastro,
           });
         } catch (_) {}
       }
@@ -149,7 +153,7 @@ class AuthRemoteDataSource {
     }
     if (lower.contains('user already registered') ||
         lower.contains('already been registered')) {
-      return 'Este e-mail já possui cadastro. Tente entrar ou recuperar sua senha.';
+      return 'Este e-mail já possui conta (inclusive se você já tem login na Cláudia). Volte e entre na tela de Login com seu e-mail e senha.';
     }
     if (lower.contains('email not confirmed')) {
       return 'Confirme seu e-mail antes de fazer login (verifique sua caixa de entrada).';

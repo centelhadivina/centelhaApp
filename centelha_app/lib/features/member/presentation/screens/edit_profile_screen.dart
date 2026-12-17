@@ -9,6 +9,7 @@ import '../../../../core/widgets/aurora_background.dart';
 import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/glass_text_field.dart';
 import '../../../../core/widgets/rainbow_button.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../domain/entities/member_profile.dart';
 import '../providers/member_provider.dart';
 
@@ -96,6 +97,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _pickBirthDate() async {
+    final p = context.palette;
     final current =
         AppDateUtils.parseFlexibleDate(_nascimentoController.text) ??
             DateTime(1990, 1, 1);
@@ -107,10 +109,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       builder: (ctx, child) {
         return Theme(
           data: Theme.of(ctx).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: AppColors.rainbowBlue,
-              surface: AppColors.bgElevated,
-            ),
+            colorScheme: p.isDark
+                ? ColorScheme.dark(
+                    primary: AppColors.rainbowBlue,
+                    surface: p.bgElevated,
+                  )
+                : ColorScheme.light(
+                    primary: AppColors.rainbowIndigo,
+                    surface: p.bgElevated,
+                  ),
           ),
           child: child!,
         );
@@ -173,7 +180,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             err?.toString().replaceFirst('Exception: ', '') ??
                 'Erro ao salvar alterações.',
           ),
-          backgroundColor: AppColors.danger.withValues(alpha: 0.9),
+          backgroundColor: AppColors.danger,
         ),
       );
     }
@@ -181,6 +188,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final bundleAsync = ref.watch(memberBundleProvider);
     final isSaving = ref.watch(memberActionControllerProvider).isLoading;
 
@@ -192,6 +200,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => context.pop(),
         ),
+        actions: const [
+          ThemeToggleButton(),
+          SizedBox(width: 6),
+        ],
       ),
       body: AuroraBackground(
         child: SafeArea(
@@ -217,11 +229,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            Text(
                               'Identificação & Contato',
                               style: TextStyle(
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -251,9 +264,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               inputFormatters: [DateBrInputFormatter()],
                               suffixIcon: IconButton(
                                 onPressed: _pickBirthDate,
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.calendar_month_rounded,
-                                  color: AppColors.rainbowBlue,
+                                  color: p.readableAccent(AppColors.rainbowBlue),
                                   size: 20,
                                 ),
                               ),
@@ -293,11 +306,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            Text(
                               'Endereço',
                               style: TextStyle(
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 16),

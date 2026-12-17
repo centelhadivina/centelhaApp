@@ -21,6 +21,8 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -54,19 +56,19 @@ class SectionHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                  color: p.textPrimary,
                   letterSpacing: -0.2,
                 ),
               ),
               if (subtitle != null)
                 Text(
                   subtitle!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
-                    color: AppColors.textMuted,
+                    color: p.textMuted,
                   ),
                 ),
             ],
@@ -76,7 +78,7 @@ class SectionHeader extends StatelessWidget {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.rainbowBlue,
+              foregroundColor: p.readableAccent(AppColors.rainbowBlue),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
             child: Text(
@@ -109,6 +111,9 @@ class EmptyStateWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(accentColor);
+
     return GlassCard(
       accentColor: accentColor,
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
@@ -120,30 +125,30 @@ class EmptyStateWidget extends StatelessWidget {
             height: 58,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: accentColor.withValues(alpha: 0.16),
+              color: accentColor.withValues(alpha: p.isDark ? 0.16 : 0.14),
               border: Border.all(
                 color: accentColor.withValues(alpha: 0.45),
               ),
             ),
-            child: Icon(icon, color: accentColor, size: 28),
+            child: Icon(icon, color: readable, size: 28),
           ),
           const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: p.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
               height: 1.4,
             ),
           ),
@@ -154,7 +159,7 @@ class EmptyStateWidget extends StatelessWidget {
               child: Text(
                 actionLabel!,
                 style: TextStyle(
-                  color: accentColor,
+                  color: readable,
                   fontWeight: FontWeight.w700,
                 ),
               ),

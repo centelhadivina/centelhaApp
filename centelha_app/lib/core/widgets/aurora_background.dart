@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// Fundo escuro luminoso com auras sutis nas 7 cores do arco-íris,
-/// criando profundidade para os cartões de vidro fosco (glassmorphism).
+/// Fundo adaptável (escuro luminoso ou claro branco perolado) com auras sutis
+/// nas 7 cores do arco-íris por trás dos cartões em vidro fosco.
 class AuroraBackground extends StatelessWidget {
   const AuroraBackground({
     super.key,
@@ -16,18 +16,21 @@ class AuroraBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final s = p.orbOpacityScale;
+
     return Stack(
       children: [
-        // Base deep gradient
+        // Base gradient (dark cosmic or luminous white)
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                AppColors.bgDeep,
-                AppColors.bgMid,
-                Color(0xFF0A0F1F),
+                p.bgDeep,
+                p.bgMid,
+                p.bgBottom,
               ],
             ),
           ),
@@ -39,9 +42,9 @@ class AuroraBackground extends StatelessWidget {
           child: _AuroraOrb(
             size: 320,
             colors: [
-              AppColors.rainbowRed.withValues(alpha: 0.24),
-              AppColors.rainbowCoral.withValues(alpha: 0.14),
-              AppColors.rainbowYellow.withValues(alpha: 0.04),
+              AppColors.rainbowRed.withValues(alpha: 0.24 * s),
+              AppColors.rainbowCoral.withValues(alpha: 0.14 * s),
+              AppColors.rainbowYellow.withValues(alpha: 0.05 * s),
               Colors.transparent,
             ],
           ),
@@ -53,8 +56,8 @@ class AuroraBackground extends StatelessWidget {
           child: _AuroraOrb(
             size: 340,
             colors: [
-              AppColors.rainbowLilac.withValues(alpha: 0.22),
-              AppColors.rainbowIndigo.withValues(alpha: 0.14),
+              AppColors.rainbowLilac.withValues(alpha: 0.22 * s),
+              AppColors.rainbowIndigo.withValues(alpha: 0.14 * s),
               Colors.transparent,
             ],
           ),
@@ -66,8 +69,8 @@ class AuroraBackground extends StatelessWidget {
           child: _AuroraOrb(
             size: 310,
             colors: [
-              AppColors.rainbowGreen.withValues(alpha: 0.18),
-              AppColors.rainbowBlue.withValues(alpha: 0.08),
+              AppColors.rainbowGreen.withValues(alpha: 0.18 * s),
+              AppColors.rainbowBlue.withValues(alpha: 0.08 * s),
               Colors.transparent,
             ],
           ),
@@ -79,8 +82,8 @@ class AuroraBackground extends StatelessWidget {
           child: _AuroraOrb(
             size: 340,
             colors: [
-              AppColors.rainbowBlue.withValues(alpha: 0.22),
-              AppColors.rainbowGreen.withValues(alpha: 0.10),
+              AppColors.rainbowBlue.withValues(alpha: 0.20 * s),
+              AppColors.rainbowGreen.withValues(alpha: 0.10 * s),
               Colors.transparent,
             ],
           ),
@@ -92,8 +95,8 @@ class AuroraBackground extends StatelessWidget {
           child: _AuroraOrb(
             size: 260,
             colors: [
-              AppColors.rainbowYellow.withValues(alpha: 0.14),
-              AppColors.rainbowCoral.withValues(alpha: 0.06),
+              AppColors.rainbowYellow.withValues(alpha: 0.16 * s),
+              AppColors.rainbowCoral.withValues(alpha: 0.07 * s),
               Colors.transparent,
             ],
           ),
@@ -137,9 +140,7 @@ class _AuroraOrb extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: colors,
-          ),
+          gradient: RadialGradient(colors: colors),
         ),
       ),
     );

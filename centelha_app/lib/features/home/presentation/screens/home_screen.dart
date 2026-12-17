@@ -31,6 +31,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final memberAsync = ref.watch(memberBundleProvider);
     final feedAsync = ref.watch(homeFeedProvider);
     final warningsAsync = ref.watch(warningsSummaryProvider);
@@ -43,7 +44,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return RefreshIndicator(
       color: AppColors.rainbowBlue,
-      backgroundColor: AppColors.bgElevated,
+      backgroundColor: p.bgElevated,
       onRefresh: () async {
         ref.invalidate(memberBundleProvider);
         ref.invalidate(warningsSummaryProvider);
@@ -71,7 +72,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       child: ClipOval(
                         child: Container(
-                          color: AppColors.bgMid,
+                          color: p.bgMid,
                           child: (member?.profile.photoUrl ?? '').isNotEmpty
                               ? Image.network(
                                   member!.profile.photoUrl!,
@@ -90,10 +91,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         children: [
                           Text(
                             'Axé, $firstName!',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.3,
+                              color: p.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -101,9 +103,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             member != null && member.profile.numeroCadastro.isNotEmpty
                                 ? 'Cadastro #${member.profile.numeroCadastro}${member.profile.nucleo != null ? ' • ${member.profile.nucleo}' : ''}'
                                 : 'A Centelha Divina',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: AppColors.textSecondary,
+                              color: p.textSecondary,
                             ),
                           ),
                         ],
@@ -113,12 +115,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       tooltip: 'Ajuda',
                       onPressed: () => context.push('/help'),
                       style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.08),
-                        side: const BorderSide(color: AppColors.glassBorder),
+                        backgroundColor: p.chipFill,
+                        side: BorderSide(color: p.glassBorder),
                       ),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.help_outline_rounded,
-                        color: AppColors.rainbowYellow,
+                        color: p.readableAccent(AppColors.rainbowYellow),
                         size: 20,
                       ),
                     ),
@@ -151,7 +153,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Icons.warning_amber_rounded,
                     color: warningsAsync.valueOrNull!.emSuspensao
                         ? AppColors.danger
-                        : AppColors.rainbowCoral,
+                        : p.readableAccent(AppColors.rainbowCoral),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -159,15 +161,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       warningsAsync.valueOrNull!.emSuspensao
                           ? 'Você possui uma suspensão registrada. Toque para ver detalhes.'
                           : 'Você possui ${warningsAsync.valueOrNull!.warnings.length} advertência(s) registrada(s). Toque para consultar.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
+                        color: p.textPrimary,
                       ),
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
-                    color: AppColors.textMuted,
+                    color: p.textMuted,
                   ),
                 ],
               ),
@@ -228,7 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             loading: () => const Padding(
               padding: EdgeInsets.symmetric(vertical: 28),
               child: Center(
-                child: CircularProgressIndicator(color: AppColors.rainbowYellow),
+                child: CircularProgressIndicator(color: AppColors.rainbowIndigo),
               ),
             ),
             error: (err, _) => EmptyStateWidget(
@@ -253,6 +256,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (ctx, i) {
                         final n = feed.notices[i];
+                        final accentText = p.readableAccent(n.accentColor);
                         return SizedBox(
                           width: 278,
                           child: GlassCard(
@@ -271,7 +275,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(999),
                                         color: n.accentColor.withValues(
-                                          alpha: 0.18,
+                                          alpha: p.isDark ? 0.18 : 0.14,
                                         ),
                                       ),
                                       child: Row(
@@ -280,7 +284,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                           Icon(
                                             n.icon,
                                             size: 13,
-                                            color: n.accentColor,
+                                            color: accentText,
                                           ),
                                           const SizedBox(width: 5),
                                           Text(
@@ -288,7 +292,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
-                                              color: n.accentColor,
+                                              color: accentText,
                                             ),
                                           ),
                                         ],
@@ -298,9 +302,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     if (n.dateLabel != null)
                                       Text(
                                         n.dateLabel!,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11,
-                                          color: AppColors.textMuted,
+                                          color: p.textMuted,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -311,9 +315,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   n.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
+                                    color: p.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 5),
@@ -322,9 +327,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     n.message,
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
-                                      color: AppColors.textSecondary,
+                                      color: p.textSecondary,
                                       height: 1.38,
                                     ),
                                   ),
@@ -438,10 +443,10 @@ class _InitialAvatar extends StatelessWidget {
     return Center(
       child: Text(
         name.isEmpty ? 'C' : name[0].toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w800,
-          color: AppColors.textPrimary,
+          color: context.palette.textPrimary,
         ),
       ),
     );
@@ -463,6 +468,9 @@ class _QuickShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(color);
+
     return GlassCard(
       onTap: onTap,
       accentColor: color,
@@ -476,19 +484,19 @@ class _QuickShortcut extends StatelessWidget {
             height: 36,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: color.withValues(alpha: 0.18),
+              color: color.withValues(alpha: p.isDark ? 0.18 : 0.14),
             ),
-            child: Icon(icon, color: color, size: 19),
+            child: Icon(icon, color: readable, size: 19),
           ),
           const SizedBox(height: 8),
           Text(
             label,
             textAlign: TextAlign.center,
             maxLines: 2,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: p.textPrimary,
               height: 1.2,
             ),
           ),
@@ -513,6 +521,8 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -521,10 +531,10 @@ class _FilterPill extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           color: selected
-              ? color.withValues(alpha: 0.22)
-              : Colors.white.withValues(alpha: 0.06),
+              ? color.withValues(alpha: p.isDark ? 0.22 : 0.18)
+              : p.chipFill,
           border: Border.all(
-            color: selected ? color.withValues(alpha: 0.7) : AppColors.glassBorder,
+            color: selected ? color.withValues(alpha: 0.7) : p.glassBorder,
           ),
         ),
         child: Text(
@@ -532,7 +542,7 @@ class _FilterPill extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
-            color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+            color: selected ? p.textPrimary : p.textSecondary,
           ),
         ),
       ),
@@ -548,6 +558,10 @@ class _EventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(accent);
+    final festaColor = p.readableAccent(AppColors.rainbowYellow);
+
     return GlassCard(
       accentColor: accent,
       padding: const EdgeInsets.all(15),
@@ -560,7 +574,7 @@ class _EventCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(15),
-              color: accent.withValues(alpha: 0.18),
+              color: accent.withValues(alpha: p.isDark ? 0.18 : 0.14),
               border: Border.all(color: accent.withValues(alpha: 0.45)),
             ),
             child: Column(
@@ -570,17 +584,17 @@ class _EventCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: accent,
+                    color: readable,
                     height: 1.0,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   AppDateUtils.formatMonthShort(event.date),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: p.textPrimary,
                   ),
                 ),
               ],
@@ -601,17 +615,19 @@ class _EventCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(999),
-                          color: AppColors.rainbowYellow.withValues(alpha: 0.22),
+                          color: AppColors.rainbowYellow.withValues(
+                            alpha: p.isDark ? 0.22 : 0.20,
+                          ),
                           border: Border.all(
                             color: AppColors.rainbowYellow.withValues(alpha: 0.6),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           'FESTA',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.rainbowYellow,
+                            color: festaColor,
                           ),
                         ),
                       ),
@@ -623,25 +639,25 @@ class _EventCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: accent,
+                          color: readable,
                         ),
                       ),
                     const Spacer(),
                     if ((event.inicio ?? '').isNotEmpty)
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.schedule_rounded,
                             size: 13,
-                            color: AppColors.textMuted,
+                            color: p.textMuted,
                           ),
                           const SizedBox(width: 3),
                           Text(
                             event.inicio!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
+                              color: p.textSecondary,
                             ),
                           ),
                         ],
@@ -651,19 +667,19 @@ class _EventCard extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   event.atividade,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: p.textPrimary,
                   ),
                 ),
                 if ((event.vibracoes ?? '').isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     event.vibracoes!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.textSecondary,
+                      color: p.textSecondary,
                       height: 1.3,
                     ),
                   ),
@@ -678,17 +694,17 @@ class _EventCard extends StatelessWidget {
                       if ((event.responsavel ?? '').isNotEmpty)
                         Text(
                           'Dirigente: ${event.responsavel}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
-                            color: AppColors.textMuted,
+                            color: p.textMuted,
                           ),
                         ),
                       if ((event.gruposTrabalho ?? '').isNotEmpty)
                         Text(
                           'Grupo: ${event.gruposTrabalho}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
-                            color: AppColors.rainbowGreen,
+                            color: p.readableAccent(AppColors.rainbowGreen),
                             fontWeight: FontWeight.w600,
                           ),
                         ),

@@ -41,6 +41,8 @@ class GlassTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -48,10 +50,10 @@ class GlassTextField extends StatelessWidget {
           padding: const EdgeInsets.only(left: 4, bottom: 7),
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
               letterSpacing: 0.1,
             ),
           ),
@@ -69,44 +71,44 @@ class GlassTextField extends StatelessWidget {
           onFieldSubmitted: onFieldSubmitted,
           textCapitalization: textCapitalization,
           style: TextStyle(
-            color: enabled ? AppColors.textPrimary : AppColors.textMuted,
+            color: enabled ? p.textPrimary : p.textMuted,
             fontSize: 15,
             fontWeight: FontWeight.w500,
           ),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(
-              color: AppColors.textMuted.withValues(alpha: 0.7),
+              color: p.textMuted.withValues(alpha: 0.78),
               fontSize: 14,
             ),
             prefixIcon: prefixIcon != null
-                ? Icon(prefixIcon, color: AppColors.textSecondary, size: 20)
+                ? Icon(prefixIcon, color: p.textSecondary, size: 20)
                 : null,
             suffixIcon: suffixIcon,
             filled: true,
-            fillColor: Colors.white.withValues(alpha: enabled ? 0.07 : 0.03),
+            fillColor: enabled ? p.inputFill : p.inputFillDisabled,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 15,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.glassBorder),
+              borderSide: BorderSide(color: p.glassBorder),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: AppColors.glassBorder),
+              borderSide: BorderSide(color: p.glassBorder),
             ),
             disabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(
-                color: AppColors.glassBorder.withValues(alpha: 0.4),
+                color: p.glassBorder.withValues(alpha: 0.5),
               ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(
-                color: AppColors.rainbowBlue,
+                color: AppColors.rainbowIndigo,
                 width: 1.5,
               ),
             ),

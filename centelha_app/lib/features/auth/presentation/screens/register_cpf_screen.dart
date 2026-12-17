@@ -8,6 +8,7 @@ import '../../../../core/widgets/aurora_background.dart';
 import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/glass_text_field.dart';
 import '../../../../core/widgets/rainbow_button.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../domain/entities/cpf_lookup_result.dart';
 import '../providers/auth_provider.dart';
 
@@ -91,33 +92,37 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
             err?.toString().replaceFirst('Exception: ', '') ??
                 'Erro ao criar usuário.',
           ),
-          backgroundColor: AppColors.danger.withValues(alpha: 0.9),
+          backgroundColor: AppColors.danger,
         ),
       );
       return;
     }
 
     if (outcome.requiresEmailConfirmation) {
+      final p = context.palette;
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.bgElevated,
+          backgroundColor: p.bgElevated,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: AppColors.glassBorder),
+            side: BorderSide(color: p.glassBorder),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.mark_email_read_rounded, color: AppColors.rainbowGreen),
-              SizedBox(width: 10),
-              Expanded(child: Text('Confirme seu e-mail')),
+              Icon(
+                Icons.mark_email_read_rounded,
+                color: p.readableAccent(AppColors.rainbowGreen),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(child: Text('Confirme seu e-mail')),
             ],
           ),
           content: Text(
             'Acesso criado para ${_foundMember!.nome}!\n\n'
             'Enviamos um link de confirmação para ${_emailController.text.trim()}. '
             'Confirme seu e-mail e depois faça login.',
-            style: const TextStyle(color: AppColors.textSecondary, height: 1.45),
+            style: TextStyle(color: p.textSecondary, height: 1.45),
           ),
           actions: [
             TextButton(
@@ -125,9 +130,11 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                 Navigator.of(ctx).pop();
                 context.go('/login');
               },
-              child: const Text(
+              child: Text(
                 'Ir para o Login',
-                style: TextStyle(color: AppColors.rainbowGreen),
+                style: TextStyle(
+                  color: p.readableAccent(AppColors.rainbowGreen),
+                ),
               ),
             ),
           ],
@@ -144,6 +151,7 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final isLoading = ref.watch(authControllerProvider).isLoading;
 
     return Scaffold(
@@ -154,6 +162,10 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => context.pop(),
         ),
+        actions: const [
+          ThemeToggleButton(),
+          SizedBox(width: 6),
+        ],
       ),
       body: AuroraBackground(
         child: SafeArea(
@@ -165,7 +177,6 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Step Indicator
                     _StepIndicator(step: _foundMember == null ? 1 : 2),
                     const SizedBox(height: 20),
 
@@ -178,19 +189,21 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Text(
+                              Text(
                                 'Localize seu cadastro',
                                 style: TextStyle(
                                   fontSize: 19,
                                   fontWeight: FontWeight.w700,
+                                  color: p.textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              const Text(
-                                'Digite seu CPF para verificarmos seu registro na Centelha Divina.',
+                              Text(
+                                'Digite seu CPF para verificarmos seu registro na Centelha Divina.\n'
+                                'Se você já possui login na Cláudia, volte e entre direto com seu e-mail e senha.',
                                 style: TextStyle(
                                   fontSize: 13.5,
-                                  color: AppColors.textSecondary,
+                                  color: p.textSecondary,
                                   height: 1.4,
                                 ),
                               ),
@@ -221,9 +234,13 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                                   padding: const EdgeInsets.all(13),
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(14),
-                                    color: AppColors.danger.withValues(alpha: 0.14),
+                                    color: AppColors.danger.withValues(
+                                      alpha: p.isDark ? 0.14 : 0.10,
+                                    ),
                                     border: Border.all(
-                                      color: AppColors.danger.withValues(alpha: 0.45),
+                                      color: AppColors.danger.withValues(
+                                        alpha: 0.45,
+                                      ),
                                     ),
                                   ),
                                   child: Row(
@@ -238,8 +255,8 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                                       Expanded(
                                         child: Text(
                                           _cpfNotFoundMessage!,
-                                          style: const TextStyle(
-                                            color: AppColors.textPrimary,
+                                          style: TextStyle(
+                                            color: p.textPrimary,
                                             fontSize: 13,
                                             height: 1.35,
                                           ),
@@ -261,7 +278,6 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                         ),
                       ),
                     ] else ...[
-                      // Found Member Card
                       GlassCard(
                         accentColor: AppColors.rainbowGreen,
                         padding: const EdgeInsets.all(18),
@@ -275,23 +291,27 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     color: AppColors.rainbowGreen.withValues(
-                                      alpha: 0.2,
+                                      alpha: 0.18,
                                     ),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.verified_user_rounded,
-                                    color: AppColors.rainbowGreen,
+                                    color: p.readableAccent(
+                                      AppColors.rainbowGreen,
+                                    ),
                                     size: 22,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                const Expanded(
+                                Expanded(
                                   child: Text(
                                     'Cadastro encontrado!',
                                     style: TextStyle(
                                       fontSize: 15.5,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.rainbowGreen,
+                                      color: p.readableAccent(
+                                        AppColors.rainbowGreen,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -306,10 +326,10 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                                             _confirmPasswordController.clear();
                                           });
                                         },
-                                  child: const Text(
+                                  child: Text(
                                     'Trocar CPF',
                                     style: TextStyle(
-                                      color: AppColors.textSecondary,
+                                      color: p.textSecondary,
                                       fontSize: 12.5,
                                     ),
                                   ),
@@ -345,7 +365,6 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      // Email & Password Creation Form
                       GlassCard(
                         showRainbowTopBar: true,
                         padding: const EdgeInsets.all(22),
@@ -354,19 +373,20 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Text(
+                              Text(
                                 'Defina seu e-mail e senha',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
+                                  color: p.textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              const Text(
+                              Text(
                                 'Esses dados serão usados para acessar o aplicativo.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: AppColors.textMuted,
+                                  color: p.textMuted,
                                 ),
                               ),
                               const SizedBox(height: 20),
@@ -407,7 +427,7 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                                     _obscurePassword
                                         ? Icons.visibility_outlined
                                         : Icons.visibility_off_outlined,
-                                    color: AppColors.textSecondary,
+                                    color: p.textSecondary,
                                     size: 20,
                                   ),
                                 ),
@@ -437,7 +457,7 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
                                     _obscureConfirm
                                         ? Icons.visibility_outlined
                                         : Icons.visibility_off_outlined,
-                                    color: AppColors.textSecondary,
+                                    color: p.textSecondary,
                                     size: 20,
                                   ),
                                 ),
@@ -517,15 +537,17 @@ class _StepPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         color: active
-            ? color.withValues(alpha: 0.16)
-            : Colors.white.withValues(alpha: 0.05),
+            ? color.withValues(alpha: p.isDark ? 0.16 : 0.14)
+            : p.chipFill,
         border: Border.all(
-          color: active ? color.withValues(alpha: 0.55) : AppColors.glassBorder,
+          color: active ? color.withValues(alpha: 0.55) : p.glassBorder,
         ),
       ),
       child: Row(
@@ -536,7 +558,7 @@ class _StepPill extends StatelessWidget {
             height: 22,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: active ? color : Colors.white.withValues(alpha: 0.12),
+              color: active ? color : p.chipFill,
             ),
             child: Center(
               child: Text(
@@ -544,7 +566,7 @@ class _StepPill extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: active ? AppColors.bgDeep : AppColors.textMuted,
+                  color: active ? Colors.white : p.textMuted,
                 ),
               ),
             ),
@@ -557,7 +579,7 @@ class _StepPill extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: active ? AppColors.textPrimary : AppColors.textMuted,
+                color: active ? p.textPrimary : p.textMuted,
               ),
             ),
           ),
@@ -575,24 +597,26 @@ class _MemberInfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
-            color: AppColors.textMuted,
+            color: p.textMuted,
             fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: p.textPrimary,
           ),
         ),
       ],

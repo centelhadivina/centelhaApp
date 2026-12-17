@@ -7,6 +7,7 @@ import '../../../../core/utils/date_utils.dart';
 import '../../../../core/widgets/aurora_background.dart';
 import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../domain/entities/warnings_summary.dart';
 import '../providers/warnings_provider.dart';
 
@@ -15,6 +16,7 @@ class WarningsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
     final warningsAsync = ref.watch(warningsSummaryProvider);
 
     return Scaffold(
@@ -25,12 +27,16 @@ class WarningsScreen extends ConsumerWidget {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => context.pop(),
         ),
+        actions: const [
+          ThemeToggleButton(),
+          SizedBox(width: 6),
+        ],
       ),
       body: AuroraBackground(
         child: SafeArea(
           child: RefreshIndicator(
             color: AppColors.rainbowCoral,
-            backgroundColor: AppColors.bgElevated,
+            backgroundColor: p.bgElevated,
             onRefresh: () => ref.refresh(warningsSummaryProvider.future),
             child: warningsAsync.when(
               loading: () => const Center(
@@ -65,11 +71,13 @@ class _WarningsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final statusColor = summary.emSuspensao
         ? AppColors.danger
         : (summary.warnings.isNotEmpty
             ? AppColors.rainbowYellow
             : AppColors.rainbowGreen);
+    final statusReadable = p.readableAccent(statusColor);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
@@ -89,13 +97,15 @@ class _WarningsBody extends StatelessWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: statusColor.withValues(alpha: 0.18),
+                      color: statusColor.withValues(
+                        alpha: p.isDark ? 0.18 : 0.14,
+                      ),
                     ),
                     child: Icon(
                       summary.emSuspensao
                           ? Icons.gpp_bad_outlined
                           : Icons.verified_user_outlined,
-                      color: statusColor,
+                      color: statusReadable,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -103,11 +113,11 @@ class _WarningsBody extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Situação Disciplinar',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.textMuted,
+                            color: p.textMuted,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -120,7 +130,7 @@ class _WarningsBody extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
-                            color: statusColor,
+                            color: statusReadable,
                           ),
                         ),
                       ],
@@ -197,9 +207,10 @@ class _WarningsBody extends StatelessWidget {
                           Expanded(
                             child: Text(
                               s.titulo,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
                               ),
                             ),
                           ),
@@ -214,9 +225,9 @@ class _WarningsBody extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           'Período: ${AppDateUtils.formatDateBr(s.dataInicio, empty: '—')} até ${AppDateUtils.formatDateBr(s.dataFim, empty: '—')}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.rainbowYellow,
+                            color: p.readableAccent(AppColors.rainbowYellow),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -225,9 +236,9 @@ class _WarningsBody extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           s.justificativa!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
-                            color: AppColors.textSecondary,
+                            color: p.textSecondary,
                             height: 1.4,
                           ),
                         ),
@@ -268,9 +279,10 @@ class _WarningsBody extends StatelessWidget {
                           Expanded(
                             child: Text(
                               w.tipo,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
                               ),
                             ),
                           ),
@@ -288,35 +300,35 @@ class _WarningsBody extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         w.motivo,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
-                          color: AppColors.textSecondary,
+                          color: p.textSecondary,
                           height: 1.4,
                         ),
                       ),
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.person_outline_rounded,
                             size: 14,
-                            color: AppColors.textMuted,
+                            color: p.textMuted,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               'Responsável: ${w.responsavel}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.textMuted,
+                                color: p.textMuted,
                               ),
                             ),
                           ),
                           Text(
                             AppDateUtils.formatDateBr(w.data, empty: ''),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textMuted,
+                              color: p.textMuted,
                             ),
                           ),
                         ],
@@ -345,11 +357,14 @@ class _MetricTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(color);
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: p.isDark ? 0.12 : 0.10),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -359,16 +374,16 @@ class _MetricTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: color,
+              color: readable,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -386,11 +401,14 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(color);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        color: color.withValues(alpha: 0.16),
+        color: color.withValues(alpha: p.isDark ? 0.16 : 0.14),
         border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
       child: Text(
@@ -398,7 +416,7 @@ class _StatusChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: color,
+          color: readable,
         ),
       ),
     );

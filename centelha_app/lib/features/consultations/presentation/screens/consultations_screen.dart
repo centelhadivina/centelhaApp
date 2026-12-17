@@ -13,11 +13,12 @@ class ConsultationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
     final consultationsAsync = ref.watch(myConsultationsProvider);
 
     return RefreshIndicator(
       color: AppColors.rainbowBlue,
-      backgroundColor: AppColors.bgElevated,
+      backgroundColor: p.bgElevated,
       onRefresh: () => ref.refresh(myConsultationsProvider.future),
       child: consultationsAsync.when(
         loading: () => const Center(
@@ -123,31 +124,34 @@ class _ConsultStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(color);
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: p.isDark ? 0.12 : 0.10),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 20),
+          Icon(icon, color: readable, size: 20),
           const SizedBox(height: 8),
           Text(
             value,
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: color,
+              color: readable,
             ),
           ),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -165,6 +169,10 @@ class _ConsultationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(accent);
+    final starColor = p.readableAccent(AppColors.rainbowYellow);
+
     return GlassCard(
       accentColor: accent,
       padding: const EdgeInsets.all(16),
@@ -177,7 +185,7 @@ class _ConsultationCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
-                  color: accent.withValues(alpha: 0.18),
+                  color: accent.withValues(alpha: p.isDark ? 0.18 : 0.14),
                   border: Border.all(color: accent.withValues(alpha: 0.45)),
                 ),
                 child: Text(
@@ -185,7 +193,7 @@ class _ConsultationCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: accent,
+                    color: readable,
                   ),
                 ),
               ),
@@ -193,19 +201,19 @@ class _ConsultationCard extends StatelessWidget {
               if ((item.status ?? '').isNotEmpty)
                 Text(
                   item.status!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                    color: p.textSecondary,
                   ),
                 ),
               const Spacer(),
               if (item.date != null)
                 Text(
                   AppDateUtils.formatDateBr(item.date),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textMuted,
+                    color: p.textMuted,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -214,10 +222,10 @@ class _ConsultationCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             item.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: p.textPrimary,
             ),
           ),
           if ((item.attendantOrConsultant ?? '').isNotEmpty ||
@@ -250,18 +258,18 @@ class _ConsultationCard extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.star_rounded,
                   size: 16,
-                  color: AppColors.rainbowYellow,
+                  color: starColor,
                 ),
                 const SizedBox(width: 4),
                 Text(
                   'Nota: ${item.rating!.toStringAsFixed(1)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.rainbowYellow,
+                    color: starColor,
                   ),
                 ),
               ],
@@ -271,9 +279,9 @@ class _ConsultationCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               item.notes!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: AppColors.textSecondary,
+                color: p.textSecondary,
                 height: 1.4,
               ),
             ),
@@ -292,16 +300,18 @@ class _MetaChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: AppColors.textMuted),
+        Icon(icon, size: 14, color: p.textMuted),
         const SizedBox(width: 4),
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
-            color: AppColors.textSecondary,
+            color: p.textSecondary,
           ),
         ),
       ],

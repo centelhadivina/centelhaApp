@@ -15,11 +15,12 @@ class SpiritualHistoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
     final bundleAsync = ref.watch(memberBundleProvider);
 
     return RefreshIndicator(
       color: AppColors.rainbowLilac,
-      backgroundColor: AppColors.bgElevated,
+      backgroundColor: p.bgElevated,
       onRefresh: () => ref.refresh(memberBundleProvider.future),
       child: bundleAsync.when(
         loading: () => const Center(
@@ -51,6 +52,7 @@ class _HistoryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final ribbon = RibbonUtils.resolve(history.grauFita);
 
     return ListView(
@@ -71,14 +73,16 @@ class _HistoryBody extends StatelessWidget {
                     height: 46,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: ribbon.color.withValues(alpha: 0.2),
+                      color: ribbon.color.withValues(alpha: p.isDark ? 0.20 : 0.14),
                       border: Border.all(
                         color: ribbon.color.withValues(alpha: 0.65),
                       ),
                     ),
                     child: Icon(
                       Icons.auto_awesome_rounded,
-                      color: ribbon.secondaryColor,
+                      color: p.isDark
+                          ? ribbon.secondaryColor
+                          : p.readableAccent(ribbon.color),
                       size: 24,
                     ),
                   ),
@@ -87,11 +91,11 @@ class _HistoryBody extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Caminhada Mediúnica',
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: AppColors.textMuted,
+                            color: p.textMuted,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -171,14 +175,14 @@ class _HistoryBody extends StatelessWidget {
                   ),
                 ],
               ),
-              _SoftDivider(),
+              const _SoftDivider(),
               _DetailItem(
                 icon: Icons.favorite_border_rounded,
                 label: 'Madrinha',
                 value: _val(history.madrinha),
                 accent: AppColors.rainbowRed,
               ),
-              _SoftDivider(),
+              const _SoftDivider(),
               _DetailItem(
                 icon: Icons.shield_outlined,
                 label: 'Padrinho',
@@ -186,7 +190,7 @@ class _HistoryBody extends StatelessWidget {
                 accent: AppColors.rainbowIndigo,
               ),
               if (history.dataCoroacao != null) ...[
-                _SoftDivider(),
+                const _SoftDivider(),
                 _DetailItem(
                   icon: Icons.workspace_premium_outlined,
                   label: 'Coroação Sacerdotal',
@@ -217,7 +221,7 @@ class _HistoryBody extends StatelessWidget {
                 value: AppDateUtils.formatDateBr(history.dataJogoOrixa),
                 accent: AppColors.rainbowYellow,
               ),
-              _SoftDivider(),
+              const _SoftDivider(),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -246,7 +250,9 @@ class _HistoryBody extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
-                  color: Colors.white.withValues(alpha: 0.05),
+                  color: AppColors.rainbowLilac.withValues(
+                    alpha: p.isDark ? 0.08 : 0.07,
+                  ),
                   border: Border.all(
                     color: AppColors.rainbowLilac.withValues(alpha: 0.35),
                   ),
@@ -254,20 +260,21 @@ class _HistoryBody extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Outros Orixás (3º / 4º)',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: AppColors.rainbowLilac,
+                        color: p.readableAccent(AppColors.rainbowLilac),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _val(history.outrosOrixas),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w600,
+                        color: p.textPrimary,
                       ),
                     ),
                   ],
@@ -296,7 +303,7 @@ class _HistoryBody extends StatelessWidget {
                 value: history.grupoTrabalhoDisplay,
                 accent: AppColors.rainbowGreen,
               ),
-              _SoftDivider(),
+              const _SoftDivider(),
               _DetailItem(
                 icon: Icons.volunteer_activism_outlined,
                 label: 'Ação Social ou Grupo Tarefa',
@@ -304,7 +311,7 @@ class _HistoryBody extends StatelessWidget {
                 accent: AppColors.rainbowCoral,
               ),
               if ((history.atividadeEspiritual ?? '').isNotEmpty) ...[
-                _SoftDivider(),
+                const _SoftDivider(),
                 _DetailItem(
                   icon: Icons.auto_awesome_outlined,
                   label: 'Atividade Espiritual',
@@ -313,7 +320,7 @@ class _HistoryBody extends StatelessWidget {
                 ),
               ],
               if ((history.cargoLideranca ?? '').isNotEmpty) ...[
-                _SoftDivider(),
+                const _SoftDivider(),
                 _DetailItem(
                   icon: Icons.military_tech_outlined,
                   label: 'Cargo de Liderança',
@@ -349,11 +356,14 @@ class _HighlightPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(color);
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: p.isDark ? 0.12 : 0.10),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -361,7 +371,7 @@ class _HighlightPill extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 15, color: color),
+              Icon(icon, size: 15, color: readable),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -370,7 +380,7 @@ class _HighlightPill extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: color,
+                    color: readable,
                   ),
                 ),
               ),
@@ -379,10 +389,10 @@ class _HighlightPill extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: p.textPrimary,
             ),
           ),
         ],
@@ -406,11 +416,14 @@ class _OrixaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(color);
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: p.isDark ? 0.12 : 0.09),
         border: Border.all(color: color.withValues(alpha: 0.38)),
       ),
       child: Column(
@@ -421,34 +434,34 @@ class _OrixaCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: color,
+              color: readable,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              color: p.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Adjunto',
             style: TextStyle(
               fontSize: 11,
-              color: AppColors.textMuted,
+              color: p.textMuted,
               fontWeight: FontWeight.w500,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             adjunto,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
             ),
           ),
         ],
@@ -472,6 +485,9 @@ class _DetailItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(accent);
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -482,9 +498,9 @@ class _DetailItem extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(11),
-              color: accent.withValues(alpha: 0.14),
+              color: accent.withValues(alpha: p.isDark ? 0.14 : 0.12),
             ),
-            child: Icon(icon, size: 18, color: accent),
+            child: Icon(icon, size: 18, color: readable),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -493,19 +509,19 @@ class _DetailItem extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: AppColors.textMuted,
+                    color: p.textMuted,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: p.textPrimary,
                     height: 1.35,
                   ),
                 ),
@@ -519,11 +535,13 @@ class _DetailItem extends StatelessWidget {
 }
 
 class _SoftDivider extends StatelessWidget {
+  const _SoftDivider();
+
   @override
   Widget build(BuildContext context) {
     return Divider(
       height: 18,
-      color: Colors.white.withValues(alpha: 0.08),
+      color: context.palette.divider,
     );
   }
 }

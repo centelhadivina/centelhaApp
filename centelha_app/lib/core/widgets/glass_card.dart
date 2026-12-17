@@ -30,10 +30,11 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final radius = BorderRadius.circular(borderRadius);
     final borderColor = accentColor != null
-        ? accentColor!.withValues(alpha: 0.42)
-        : AppColors.glassBorder;
+        ? accentColor!.withValues(alpha: p.isDark ? 0.42 : 0.34)
+        : p.glassBorder;
 
     Widget content = ClipRRect(
       borderRadius: radius,
@@ -42,25 +43,35 @@ class GlassCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: radius,
-            color: fillColor ?? AppColors.glassFill,
+            color: fillColor ?? p.glassFill,
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                (accentColor ?? Colors.white).withValues(
-                  alpha: accentColor != null ? 0.14 : 0.12,
-                ),
-                Colors.white.withValues(alpha: 0.04),
-              ],
+              colors: p.isDark
+                  ? [
+                      (accentColor ?? Colors.white).withValues(
+                        alpha: accentColor != null ? 0.14 : 0.12,
+                      ),
+                      Colors.white.withValues(alpha: 0.04),
+                    ]
+                  : [
+                      accentColor != null
+                          ? Color.alphaBlend(
+                              accentColor!.withValues(alpha: 0.07),
+                              p.glassTintTop,
+                            )
+                          : p.glassTintTop,
+                      p.glassTintBottom,
+                    ],
             ),
             border: Border.all(color: borderColor, width: 1.1),
             boxShadow: [
               BoxShadow(
-                color: (accentColor ?? Colors.black).withValues(
-                  alpha: accentColor != null ? 0.12 : 0.22,
-                ),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
+                color: accentColor != null && p.isDark
+                    ? accentColor!.withValues(alpha: 0.12)
+                    : p.shadowColor,
+                blurRadius: p.isDark ? 24 : 20,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
@@ -89,9 +100,11 @@ class GlassCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: radius,
           splashColor: (accentColor ?? AppColors.rainbowBlue).withValues(
-            alpha: 0.18,
+            alpha: 0.16,
           ),
-          highlightColor: Colors.white.withValues(alpha: 0.05),
+          highlightColor: (p.isDark ? Colors.white : Colors.black).withValues(
+            alpha: 0.04,
+          ),
           child: content,
         ),
       );

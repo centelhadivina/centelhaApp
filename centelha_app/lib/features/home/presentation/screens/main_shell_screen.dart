@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/aurora_background.dart';
+import '../../../../core/widgets/centelha_logo.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../../../consultations/presentation/screens/consultations_screen.dart';
 import '../../../member/presentation/providers/member_provider.dart';
 import '../../../member/presentation/screens/guides_screen.dart';
@@ -43,6 +45,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final member = ref.watch(memberBundleProvider).valueOrNull;
     final showGuidesTab = member?.canAccessGuides ?? false;
 
@@ -101,23 +104,35 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
       extendBody: true,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: Text(active.title),
+        title: Row(
+          children: [
+            const CentelhaLogo(size: 32),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                active.title,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
+          const ThemeToggleButton(),
           IconButton(
             tooltip: 'Advertências e Suspensões',
             onPressed: () => context.push('/warnings'),
-            icon: const Icon(
+            icon: Icon(
               Icons.warning_amber_rounded,
-              color: AppColors.rainbowCoral,
+              color: p.readableAccent(AppColors.rainbowCoral),
               size: 22,
             ),
           ),
           IconButton(
             tooltip: 'Ajuda',
             onPressed: () => context.push('/help'),
-            icon: const Icon(
+            icon: Icon(
               Icons.help_outline_rounded,
-              color: AppColors.rainbowYellow,
+              color: p.readableAccent(AppColors.rainbowYellow),
               size: 22,
             ),
           ),
@@ -143,15 +158,15 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
               height: 70,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(26),
-                color: AppColors.bgElevated.withValues(alpha: 0.72),
+                color: p.navBarFill,
                 border: Border.all(
-                  color: AppColors.glassBorderBright,
+                  color: p.glassBorderBright,
                   width: 1.1,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.38),
-                    blurRadius: 26,
+                    color: p.shadowColor,
+                    blurRadius: 24,
                     offset: const Offset(0, 10),
                   ),
                 ],
@@ -160,6 +175,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                 children: List.generate(destinations.length, (i) {
                   final item = destinations[i];
                   final selected = i == safeIndex;
+                  final accentReadable = p.readableAccent(item.accentColor);
                   return Expanded(
                     child: InkWell(
                       onTap: () => setState(() => _currentIndex = i),
@@ -173,11 +189,15 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(18),
                           color: selected
-                              ? item.accentColor.withValues(alpha: 0.2)
+                              ? item.accentColor.withValues(
+                                  alpha: p.isDark ? 0.20 : 0.16,
+                                )
                               : Colors.transparent,
                           border: selected
                               ? Border.all(
-                                  color: item.accentColor.withValues(alpha: 0.55),
+                                  color: item.accentColor.withValues(
+                                    alpha: p.isDark ? 0.55 : 0.48,
+                                  ),
                                 )
                               : null,
                         ),
@@ -187,9 +207,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                             Icon(
                               selected ? item.activeIcon : item.icon,
                               size: 22,
-                              color: selected
-                                  ? item.accentColor
-                                  : AppColors.textMuted,
+                              color: selected ? accentReadable : p.textMuted,
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -201,9 +219,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                                 fontWeight: selected
                                     ? FontWeight.w800
                                     : FontWeight.w500,
-                                color: selected
-                                    ? AppColors.textPrimary
-                                    : AppColors.textMuted,
+                                color: selected ? p.textPrimary : p.textMuted,
                               ),
                             ),
                           ],

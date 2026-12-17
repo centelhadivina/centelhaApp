@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/aurora_background.dart';
+import '../../../../core/widgets/centelha_logo.dart';
 import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/glass_text_field.dart';
 import '../../../../core/widgets/rainbow_button.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../providers/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -53,83 +55,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-            isError ? AppColors.danger.withValues(alpha: 0.9) : AppColors.bgElevated,
+        backgroundColor: isError ? AppColors.danger : null,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState.isLoading;
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        actions: const [
+          ThemeToggleButton(framed: true),
+          SizedBox(width: 14),
+        ],
+      ),
       body: AuroraBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Prism Logo Emblem
-                    Center(
-                      child: Container(
-                        width: 82,
-                        height: 82,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: AppColors.rainbowPrism,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.rainbowIndigo.withValues(alpha: 0.4),
-                              blurRadius: 28,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.bgDeep,
-                          ),
-                          child: ShaderMask(
-                            shaderCallback: (bounds) =>
-                                AppColors.rainbowPrism.createShader(bounds),
-                            child: const Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 40,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
+                    // Official Centelha 7-Ray Star Logo
+                    const Center(
+                      child: CentelhaLogo(size: 108, showHalo: true),
                     ),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'A Centelha Divina',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.6,
-                        color: AppColors.textPrimary,
+                        color: p.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Portal do Médium • Missão Religiosa Umbandista',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,
-                        color: AppColors.textSecondary,
+                        color: p.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 26),
                     GlassCard(
                       showRainbowTopBar: true,
                       padding: const EdgeInsets.all(22),
@@ -138,23 +117,63 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            Text(
                               'Entrar na sua conta',
                               style: TextStyle(
                                 fontSize: 19,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
+                                color: p.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
+                            Text(
                               'Acesse seu histórico espiritual, avisos e agenda.',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: AppColors.textMuted,
+                                color: p.textMuted,
                               ),
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                color: AppColors.rainbowBlue.withValues(
+                                  alpha: p.isDark ? 0.12 : 0.10,
+                                ),
+                                border: Border.all(
+                                  color: AppColors.rainbowBlue.withValues(
+                                    alpha: 0.34,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.info_outline_rounded,
+                                    size: 16,
+                                    color: p.readableAccent(
+                                      AppColors.rainbowBlue,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Já tem login na Cláudia? Use o mesmo e-mail e senha aqui.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: p.textSecondary,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 18),
                             GlassTextField(
                               controller: _emailController,
                               label: 'E-mail',
@@ -192,7 +211,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   _obscurePassword
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  color: AppColors.textSecondary,
+                                  color: p.textSecondary,
                                   size: 20,
                                 ),
                               ),
@@ -213,7 +232,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ? null
                                     : () => context.push('/forgot-password'),
                                 style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.rainbowYellow,
+                                  foregroundColor: p.readableAccent(
+                                    AppColors.rainbowYellow,
+                                  ),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 6,
                                     vertical: 8,
@@ -245,22 +266,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
+                          Text(
                             'Primeiro acesso no aplicativo?',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: p.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'Localize seu cadastro pelo CPF para criar seu login.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: AppColors.textMuted,
+                              color: p.textMuted,
                             ),
                           ),
                           const SizedBox(height: 14),

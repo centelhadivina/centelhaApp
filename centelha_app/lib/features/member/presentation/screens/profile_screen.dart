@@ -46,25 +46,26 @@ class ProfileScreen extends ConsumerWidget {
             err?.toString().replaceFirst('Exception: ', '') ??
                 'Erro ao enviar foto.',
           ),
-          backgroundColor: AppColors.danger.withValues(alpha: 0.9),
+          backgroundColor: AppColors.danger,
         ),
       );
     }
   }
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final p = context.palette;
     final shouldLogout = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.bgElevated,
+        backgroundColor: p.bgElevated,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: AppColors.glassBorder),
+          side: BorderSide(color: p.glassBorder),
         ),
         title: const Text('Sair do aplicativo?'),
-        content: const Text(
+        content: Text(
           'Você precisará entrar com seu e-mail e senha novamente.',
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: p.textSecondary),
         ),
         actions: [
           TextButton(
@@ -88,12 +89,13 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
     final bundleAsync = ref.watch(memberBundleProvider);
     final actionLoading = ref.watch(memberActionControllerProvider).isLoading;
 
     return RefreshIndicator(
       color: AppColors.rainbowGreen,
-      backgroundColor: AppColors.bgElevated,
+      backgroundColor: p.bgElevated,
       onRefresh: () => ref.refresh(memberBundleProvider.future),
       child: bundleAsync.when(
         loading: () => const Center(
@@ -147,6 +149,7 @@ class _ProfileContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final profile = bundle.profile;
     final initials = _initials(profile.nome);
 
@@ -171,14 +174,16 @@ class _ProfileContent extends StatelessWidget {
                       gradient: AppColors.rainbowPrism,
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.rainbowIndigo.withValues(alpha: 0.4),
+                          color: AppColors.rainbowIndigo.withValues(
+                            alpha: p.isDark ? 0.4 : 0.22,
+                          ),
                           blurRadius: 22,
                         ),
                       ],
                     ),
                     child: ClipOval(
                       child: Container(
-                        color: AppColors.bgMid,
+                        color: p.bgMid,
                         child: isUploading
                             ? const Center(
                                 child: CircularProgressIndicator(
@@ -209,7 +214,7 @@ class _ProfileContent extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: AppColors.rainbowPrimaryCta,
-                          border: Border.all(color: AppColors.bgDeep, width: 2.5),
+                          border: Border.all(color: p.bgDeep, width: 2.5),
                         ),
                         child: const Icon(
                           Icons.camera_alt_rounded,
@@ -225,10 +230,11 @@ class _ProfileContent extends StatelessWidget {
               Text(
                 profile.nome,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
+                  color: p.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
@@ -279,25 +285,25 @@ class _ProfileContent extends StatelessWidget {
                 label: 'Nome completo',
                 value: profile.nome,
               ),
-              _DividerLine(),
+              const _DividerLine(),
               _InfoTile(
                 icon: Icons.cake_outlined,
                 label: 'Data de nascimento',
                 value: AppDateUtils.formatDateBr(profile.dataNascimento),
               ),
-              _DividerLine(),
+              const _DividerLine(),
               _InfoTile(
                 icon: Icons.mail_outline_rounded,
                 label: 'E-mail',
                 value: _display(profile.email),
               ),
-              _DividerLine(),
+              const _DividerLine(),
               _InfoTile(
                 icon: Icons.badge_outlined,
                 label: 'Nº de Cadastro',
                 value: _display(profile.numeroCadastro),
               ),
-              _DividerLine(),
+              const _DividerLine(),
               _InfoTile(
                 icon: Icons.phone_outlined,
                 label: 'Telefone / Celular',
@@ -331,7 +337,7 @@ class _ProfileContent extends StatelessWidget {
                 label: 'Rua',
                 value: _display(profile.rua),
               ),
-              _DividerLine(),
+              const _DividerLine(),
               Row(
                 children: [
                   Expanded(
@@ -350,13 +356,13 @@ class _ProfileContent extends StatelessWidget {
                   ),
                 ],
               ),
-              _DividerLine(),
+              const _DividerLine(),
               _InfoTile(
                 icon: Icons.location_city_outlined,
                 label: 'Bairro',
                 value: _display(profile.bairro),
               ),
-              _DividerLine(),
+              const _DividerLine(),
               Row(
                 children: [
                   Expanded(
@@ -377,7 +383,7 @@ class _ProfileContent extends StatelessWidget {
                 ],
               ),
               if ((profile.cep ?? '').trim().isNotEmpty) ...[
-                _DividerLine(),
+                const _DividerLine(),
                 _InfoTile(
                   icon: Icons.markunread_mailbox_outlined,
                   label: 'CEP',
@@ -399,29 +405,33 @@ class _ProfileContent extends StatelessWidget {
           onTap: onOpenWarnings,
           accentColor: AppColors.rainbowCoral,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: const Row(
+          child: Row(
             children: [
               Icon(
                 Icons.warning_amber_rounded,
-                color: AppColors.rainbowCoral,
+                color: p.readableAccent(AppColors.rainbowCoral),
               ),
-              SizedBox(width: 14),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Advertências e Suspensões',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: p.textPrimary,
+                      ),
                     ),
                     Text(
                       'Acompanhe seu histórico disciplinar',
-                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 12.5, color: p.textMuted),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+              Icon(Icons.chevron_right_rounded, color: p.textMuted),
             ],
           ),
         ),
@@ -430,29 +440,33 @@ class _ProfileContent extends StatelessWidget {
           onTap: onOpenHelp,
           accentColor: AppColors.rainbowYellow,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: const Row(
+          child: Row(
             children: [
               Icon(
                 Icons.help_outline_rounded,
-                color: AppColors.rainbowYellow,
+                color: p.readableAccent(AppColors.rainbowYellow),
               ),
-              SizedBox(width: 14),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Ajuda e Contatos da Casa',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: p.textPrimary,
+                      ),
                     ),
                     Text(
                       'Secretaria, financeiro, diretoria, site e WhatsApp',
-                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 12.5, color: p.textMuted),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+              Icon(Icons.chevron_right_rounded, color: p.textMuted),
             ],
           ),
         ),
@@ -490,10 +504,10 @@ class _AvatarFallback extends StatelessWidget {
     return Center(
       child: Text(
         initials,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 32,
           fontWeight: FontWeight.w800,
-          color: AppColors.textPrimary,
+          color: context.palette.textPrimary,
         ),
       ),
     );
@@ -508,24 +522,26 @@ class _SmallChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        color: Colors.white.withValues(alpha: 0.08),
-        border: Border.all(color: AppColors.glassBorder),
+        color: p.chipFill,
+        border: Border.all(color: p.glassBorder),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13.5, color: AppColors.textSecondary),
+          Icon(icon, size: 13.5, color: p.textSecondary),
           const SizedBox(width: 5),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
             ),
           ),
         ],
@@ -547,12 +563,14 @@ class _InfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 19, color: AppColors.textMuted),
+          Icon(icon, size: 19, color: p.textMuted),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -560,19 +578,19 @@ class _InfoTile extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: AppColors.textMuted,
+                    color: p.textMuted,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: p.textPrimary,
                   ),
                 ),
               ],
@@ -585,11 +603,13 @@ class _InfoTile extends StatelessWidget {
 }
 
 class _DividerLine extends StatelessWidget {
+  const _DividerLine();
+
   @override
   Widget build(BuildContext context) {
     return Divider(
       height: 14,
-      color: Colors.white.withValues(alpha: 0.08),
+      color: context.palette.divider,
     );
   }
 }

@@ -38,11 +38,22 @@ class MemberRemoteDataSource {
           .maybeSingle();
     } catch (_) {}
 
-    // 2. Se ainda não tem numero_cadastro, tenta RPC `get_user_numero_cadastro`
+    // 2. Prioridade para quem já tem login direto na Cláudia (`usuarios_sistema`)
+    // ou vínculo dedicado do app (`app_usuarios`)
     if (numeroCadastro == null) {
       try {
         final rpcRes = await _client.rpc('get_user_numero_cadastro');
         numeroCadastro = _nonEmpty(rpcRes);
+      } catch (_) {}
+    }
+    if (numeroCadastro == null) {
+      try {
+        final appRow = await _client
+            .from('app_usuarios')
+            .select('numero_cadastro')
+            .eq('user_id', user.id)
+            .maybeSingle();
+        numeroCadastro = _nonEmpty(appRow?['numero_cadastro']);
       } catch (_) {}
     }
 
@@ -95,6 +106,7 @@ class MemberRemoteDataSource {
             .from('usuarios_sistema')
             .select('numero_cadastro')
             .ilike('email', userEmail)
+            .eq('ativo', true)
             .limit(1);
         if (sysRows.isNotEmpty) {
           numeroCadastro = _nonEmpty(sysRows.first['numero_cadastro']);
@@ -537,14 +549,6 @@ class MemberRemoteDataSource {
     }
 
     try {
-      await _client.from('profiles').upsert({
-        'id': user.id,
-        'name': updated.nome.trim(),
-        if (updated.photoUrl != null) 'photo_url': updated.photoUrl,
-      });
-    } catch (_) {}
-
-    try {
       await _client.auth.updateUser(
         UserAttributes(data: {'nome': updated.nome.trim()}),
       );
@@ -576,13 +580,8 @@ class MemberRemoteDataSource {
           );
       final publicUrl = _client.storage.from('avatars').getPublicUrl(path);
 
-      try {
-        await _client.from('profiles').upsert({
-          'id': user.id,
-          'photo_url': publicUrl,
-        });
-      } catch (_) {}
-
+      // Salva URL da foto nos metadados da conta (funciona para contas Cláudia e App
+      // sem alterar `profiles`, que pertence ao sistema de consultas)
       await _client.auth.updateUser(
         UserAttributes(data: {'photo_url': publicUrl}),
       );

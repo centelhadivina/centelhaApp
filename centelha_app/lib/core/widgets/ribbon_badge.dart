@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
 import '../utils/ribbon_utils.dart';
 
 class RibbonBadge extends StatelessWidget {
@@ -14,7 +15,11 @@ class RibbonBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final visual = RibbonUtils.resolve(classification);
+    final labelColor =
+        p.isDark ? visual.secondaryColor : p.readableAccent(visual.color);
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 10 : 12,
@@ -22,9 +27,9 @@ class RibbonBadge extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        color: visual.color.withValues(alpha: 0.16),
+        color: visual.color.withValues(alpha: p.isDark ? 0.16 : 0.14),
         border: Border.all(
-          color: visual.color.withValues(alpha: 0.55),
+          color: visual.color.withValues(alpha: p.isDark ? 0.55 : 0.48),
           width: 1,
         ),
       ),
@@ -39,8 +44,8 @@ class RibbonBadge extends StatelessWidget {
               color: visual.color,
               boxShadow: [
                 BoxShadow(
-                  color: visual.color.withValues(alpha: 0.7),
-                  blurRadius: 8,
+                  color: visual.color.withValues(alpha: 0.65),
+                  blurRadius: 7,
                 ),
               ],
             ),
@@ -51,7 +56,7 @@ class RibbonBadge extends StatelessWidget {
               visual.label,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: visual.secondaryColor,
+                color: labelColor,
                 fontSize: compact ? 11.5 : 12.5,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.1,

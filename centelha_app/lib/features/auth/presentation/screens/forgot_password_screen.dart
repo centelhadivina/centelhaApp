@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/aurora_background.dart';
+import '../../../../core/widgets/centelha_logo.dart';
 import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/glass_text_field.dart';
 import '../../../../core/widgets/rainbow_button.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 import '../providers/auth_provider.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -47,7 +49,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             err?.toString().replaceFirst('Exception: ', '') ??
                 'Erro ao enviar e-mail de recuperação.',
           ),
-          backgroundColor: AppColors.danger.withValues(alpha: 0.9),
+          backgroundColor: AppColors.danger,
         ),
       );
     }
@@ -55,6 +57,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final isLoading = ref.watch(authControllerProvider).isLoading;
 
     return Scaffold(
@@ -65,6 +68,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => context.pop(),
         ),
+        actions: const [
+          ThemeToggleButton(),
+          SizedBox(width: 6),
+        ],
       ),
       body: AuroraBackground(
         child: SafeArea(
@@ -89,27 +96,28 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                   alpha: 0.18,
                                 ),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.mark_email_read_outlined,
-                                color: AppColors.rainbowGreen,
+                                color: p.readableAccent(AppColors.rainbowGreen),
                                 size: 32,
                               ),
                             ),
                             const SizedBox(height: 16),
-                            const Text(
+                            Text(
                               'Link enviado!',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w700,
+                                color: p.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 8),
                             Text(
                               'Se o e-mail ${_emailController.text.trim()} estiver cadastrado, você receberá as instruções para redefinir sua senha.',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13.5,
-                                color: AppColors.textSecondary,
+                                color: p.textSecondary,
                                 height: 1.45,
                               ),
                             ),
@@ -126,27 +134,26 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Icon(
-                                Icons.lock_reset_rounded,
-                                color: AppColors.rainbowYellow,
-                                size: 42,
+                              const Center(
+                                child: CentelhaLogo(size: 68, showHalo: true),
                               ),
-                              const SizedBox(height: 14),
-                              const Text(
+                              const SizedBox(height: 16),
+                              Text(
                                 'Esqueceu sua senha?',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w700,
+                                  color: p.textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              const Text(
+                              Text(
                                 'Informe o e-mail cadastrado para receber o link de redefinição de senha.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13.5,
-                                  color: AppColors.textSecondary,
+                                  color: p.textSecondary,
                                   height: 1.4,
                                 ),
                               ),

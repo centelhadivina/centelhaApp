@@ -5,9 +5,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/house_info.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/aurora_background.dart';
+import '../../../../core/widgets/centelha_logo.dart';
 import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/rainbow_button.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/theme_toggle_button.dart';
 
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
@@ -35,6 +37,8 @@ class HelpScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -43,6 +47,10 @@ class HelpScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => context.pop(),
         ),
+        actions: const [
+          ThemeToggleButton(),
+          SizedBox(width: 6),
+        ],
       ),
       body: AuroraBackground(
         child: SafeArea(
@@ -59,21 +67,9 @@ class HelpScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: AppColors.rainbowPrism,
-                          ),
-                          child: const Icon(
-                            Icons.temple_hindu_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
+                        const CentelhaLogo(size: 52, showHalo: true),
                         const SizedBox(width: 14),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -82,13 +78,14 @@ class HelpScreen extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 19,
                                   fontWeight: FontWeight.w800,
+                                  color: p.textPrimary,
                                 ),
                               ),
                               Text(
                                 HouseInfo.houseTagline,
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  color: AppColors.textSecondary,
+                                  color: p.textSecondary,
                                 ),
                               ),
                             ],
@@ -164,14 +161,14 @@ class HelpScreen extends StatelessWidget {
                 onTap: () => _openUrl(context, HouseInfo.websiteUrl),
                 accentColor: AppColors.rainbowIndigo,
                 padding: const EdgeInsets.all(16),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(
                       Icons.public_rounded,
-                      color: AppColors.rainbowIndigo,
+                      color: p.readableAccent(AppColors.rainbowIndigo),
                       size: 24,
                     ),
-                    SizedBox(width: 14),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,14 +178,15 @@ class HelpScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
+                              color: p.textPrimary,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
                             HouseInfo.websiteUrl,
                             style: TextStyle(
                               fontSize: 13,
-                              color: AppColors.rainbowBlue,
+                              color: p.readableAccent(AppColors.rainbowBlue),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -197,7 +195,7 @@ class HelpScreen extends StatelessWidget {
                     ),
                     Icon(
                       Icons.open_in_new_rounded,
-                      color: AppColors.textMuted,
+                      color: p.textMuted,
                       size: 19,
                     ),
                   ],
@@ -224,6 +222,9 @@ class _HelpSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final readable = p.readableAccent(accent);
+
     return GlassCard(
       accentColor: accent,
       padding: const EdgeInsets.all(17),
@@ -237,9 +238,9 @@ class _HelpSectionCard extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(13),
-                  color: accent.withValues(alpha: 0.16),
+                  color: accent.withValues(alpha: p.isDark ? 0.16 : 0.13),
                 ),
-                child: Icon(icon, color: accent, size: 21),
+                child: Icon(icon, color: readable, size: 21),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -248,16 +249,17 @@ class _HelpSectionCard extends StatelessWidget {
                   children: [
                     Text(
                       info.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
+                        color: p.textPrimary,
                       ),
                     ),
                     Text(
                       info.subtitle,
                       style: TextStyle(
                         fontSize: 12,
-                        color: accent,
+                        color: readable,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -269,9 +271,9 @@ class _HelpSectionCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             info.details,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
-              color: AppColors.textSecondary,
+              color: p.textSecondary,
               height: 1.42,
             ),
           ),
@@ -307,19 +309,21 @@ class _ContactLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 15, color: AppColors.textMuted),
+          Icon(icon, size: 15, color: p.textMuted),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
-                color: AppColors.textPrimary,
+                color: p.textPrimary,
                 fontWeight: FontWeight.w500,
               ),
             ),

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>A Centelha Divina</title>
+  <meta name="theme-color" content="#070A14">
+  <script>
+    // Redireciona rotas desconhecidas de volta para a raiz do PWA no GitHub Pages
+    (function () {
+      var l = window.location;
+      var parts = l.pathname.split('/').filter(Boolean);
+      var base = parts.length > 0 && !l.hostname.endsWith('github.io')
+        ? '/'
+        : (parts.length > 0 ? '/' + parts[0] + '/' : '/');
+      l.replace(l.origin + base + (l.hash || ''));
+    })();
+  </script>
+</head>
+<body style="background:#070A14;color:#F8FAFC;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
+  <p>Redirecionando para A Centelha Divina...</p>
+</body>
+</html>
