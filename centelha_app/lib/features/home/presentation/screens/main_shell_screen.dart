@@ -1,0 +1,222 @@
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/aurora_background.dart';
+import '../../../consultations/presentation/screens/consultations_screen.dart';
+import '../../../member/presentation/providers/member_provider.dart';
+import '../../../member/presentation/screens/guides_screen.dart';
+import '../../../member/presentation/screens/profile_screen.dart';
+import '../../../member/presentation/screens/spiritual_history_screen.dart';
+import 'home_screen.dart';
+
+class _NavDestination {
+  const _NavDestination({
+    required this.title,
+    required this.shortLabel,
+    required this.icon,
+    required this.activeIcon,
+    required this.accentColor,
+    required this.screen,
+  });
+
+  final String title;
+  final String shortLabel;
+  final IconData icon;
+  final IconData activeIcon;
+  final Color accentColor;
+  final Widget screen;
+}
+
+class MainShellScreen extends ConsumerStatefulWidget {
+  const MainShellScreen({super.key});
+
+  @override
+  ConsumerState<MainShellScreen> createState() => _MainShellScreenState();
+}
+
+class _MainShellScreenState extends ConsumerState<MainShellScreen> {
+  int _currentIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final member = ref.watch(memberBundleProvider).valueOrNull;
+    final showGuidesTab = member?.canAccessGuides ?? false;
+
+    final destinations = <_NavDestination>[
+      _NavDestination(
+        title: 'A Centelha Divina',
+        shortLabel: 'Início',
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+        accentColor: AppColors.rainbowRed,
+        screen: HomeScreen(
+          onNavigateTab: (idx) {
+            setState(() => _currentIndex = idx);
+          },
+        ),
+      ),
+      const _NavDestination(
+        title: 'Histórico Espiritual',
+        shortLabel: 'Espiritual',
+        icon: Icons.auto_awesome_outlined,
+        activeIcon: Icons.auto_awesome_rounded,
+        accentColor: AppColors.rainbowLilac,
+        screen: SpiritualHistoryScreen(),
+      ),
+      const _NavDestination(
+        title: 'Minhas Consultas',
+        shortLabel: 'Consultas',
+        icon: Icons.forum_outlined,
+        activeIcon: Icons.forum_rounded,
+        accentColor: AppColors.rainbowBlue,
+        screen: ConsultationsScreen(),
+      ),
+      if (showGuidesTab)
+        const _NavDestination(
+          title: 'Meus Guias',
+          shortLabel: 'Guias',
+          icon: Icons.stars_outlined,
+          activeIcon: Icons.stars_rounded,
+          accentColor: AppColors.rainbowGreen,
+          screen: GuidesScreen(),
+        ),
+      const _NavDestination(
+        title: 'Meu Perfil',
+        shortLabel: 'Perfil',
+        icon: Icons.person_outline_rounded,
+        activeIcon: Icons.person_rounded,
+        accentColor: AppColors.rainbowYellow,
+        screen: ProfileScreen(),
+      ),
+    ];
+
+    final safeIndex = _currentIndex.clamp(0, destinations.length - 1);
+    final active = destinations[safeIndex];
+
+    return Scaffold(
+      extendBody: true,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        title: Text(active.title),
+        actions: [
+          IconButton(
+            tooltip: 'Advertências e Suspensões',
+            onPressed: () => context.push('/warnings'),
+            icon: const Icon(
+              Icons.warning_amber_rounded,
+              color: AppColors.rainbowCoral,
+              size: 22,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Ajuda',
+            onPressed: () => context.push('/help'),
+            icon: const Icon(
+              Icons.help_outline_rounded,
+              color: AppColors.rainbowYellow,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: AuroraBackground(
+        child: SafeArea(
+          bottom: false,
+          child: IndexedStack(
+            index: safeIndex,
+            children: destinations.map((d) => d.screen).toList(),
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(26),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: Container(
+              height: 70,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                color: AppColors.bgElevated.withValues(alpha: 0.72),
+                border: Border.all(
+                  color: AppColors.glassBorderBright,
+                  width: 1.1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.38),
+                    blurRadius: 26,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: List.generate(destinations.length, (i) {
+                  final item = destinations[i];
+                  final selected = i == safeIndex;
+                  return Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _currentIndex = i),
+                      borderRadius: BorderRadius.circular(22),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          color: selected
+                              ? item.accentColor.withValues(alpha: 0.2)
+                              : Colors.transparent,
+                          border: selected
+                              ? Border.all(
+                                  color: item.accentColor.withValues(alpha: 0.55),
+                                )
+                              : null,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              selected ? item.activeIcon : item.icon,
+                              size: 22,
+                              color: selected
+                                  ? item.accentColor
+                                  : AppColors.textMuted,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              item.shortLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: selected
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
+                                color: selected
+                                    ? AppColors.textPrimary
+                                    : AppColors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

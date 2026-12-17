@@ -1,30 +1,55 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:centelha_app/core/utils/cpf_utils.dart';
+import 'package:centelha_app/core/utils/date_utils.dart';
+import 'package:centelha_app/core/utils/ribbon_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:centelha_app/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('CpfUtils', () {
+    test('formats CPF digits properly', () {
+      expect(CpfUtils.formatCpf('52998224725'), '529.982.247-25');
+    });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('validates CPF check digits', () {
+      expect(CpfUtils.isValidCpf('52998224725'), isTrue);
+      expect(CpfUtils.isValidCpf('111.111.111-11'), isFalse);
+      expect(CpfUtils.isValidCpf('529.982.247-00'), isFalse);
+    });
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  group('AppDateUtils', () {
+    test('parses calendario_2026 YY-D-M dates accurately', () {
+      final d1 = AppDateUtils.parseCalendar2026Date('26-24-1');
+      expect(d1, DateTime(2026, 1, 24));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      final d2 = AppDateUtils.parseCalendar2026Date('26-1-2');
+      expect(d2, DateTime(2026, 2, 1));
+    });
+
+    test('parses flexible loose ISO and BR dates', () {
+      expect(
+        AppDateUtils.parseFlexibleDate('2025-12-6 '),
+        DateTime(2025, 12, 6),
+      );
+      expect(
+        AppDateUtils.parseFlexibleDate('27/12/1989'),
+        DateTime(1989, 12, 27),
+      );
+    });
+  });
+
+  group('RibbonUtils', () {
+    test('allows Meus Guias only for Fita Verde and Fita Amarela', () {
+      expect(RibbonUtils.canAccessGuides('GRAU VERDE'), isTrue);
+      expect(RibbonUtils.canAccessGuides('GRAU AMARELO'), isTrue);
+      expect(RibbonUtils.canAccessGuides('Fita Verde'), isTrue);
+      expect(RibbonUtils.canAccessGuides('Fita Amarela'), isTrue);
+
+      expect(RibbonUtils.canAccessGuides('GRAU VERMELHO'), isFalse);
+      expect(RibbonUtils.canAccessGuides('GRAU CORAL'), isFalse);
+      expect(RibbonUtils.canAccessGuides('GRAU AZUL'), isFalse);
+      expect(RibbonUtils.canAccessGuides('GRAU ÍNDIGO'), isFalse);
+      expect(RibbonUtils.canAccessGuides('GRAU LILÁS'), isFalse);
+      expect(RibbonUtils.canAccessGuides(null), isFalse);
+    });
   });
 }
