@@ -10,6 +10,8 @@ import '../../../../core/widgets/rainbow_button.dart';
 import '../../../../core/widgets/ribbon_badge.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../notifications/domain/entities/push_models.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../domain/entities/member_bundle.dart';
 import '../providers/member_provider.dart';
 
@@ -83,6 +85,7 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
     if (shouldLogout == true) {
+      await ref.read(pushControllerProvider.notifier).disablePush();
       await ref.read(authControllerProvider.notifier).signOut();
     }
   }
@@ -92,6 +95,7 @@ class ProfileScreen extends ConsumerWidget {
     final p = context.palette;
     final bundleAsync = ref.watch(memberBundleProvider);
     final actionLoading = ref.watch(memberActionControllerProvider).isLoading;
+    final pushState = ref.watch(pushControllerProvider).valueOrNull;
 
     return RefreshIndicator(
       color: AppColors.rainbowGreen,
@@ -116,9 +120,11 @@ class ProfileScreen extends ConsumerWidget {
         ),
         data: (bundle) => _ProfileContent(
           bundle: bundle,
+          pushState: pushState,
           isUploading: actionLoading,
           onChangePhoto: () => _pickAndUploadPhoto(context, ref),
           onEdit: () => context.push('/edit-profile'),
+          onOpenNotifications: () => context.push('/notifications'),
           onOpenWarnings: () => context.push('/warnings'),
           onOpenHelp: () => context.push('/help'),
           onSignOut: () => _confirmSignOut(context, ref),
@@ -131,18 +137,22 @@ class ProfileScreen extends ConsumerWidget {
 class _ProfileContent extends StatelessWidget {
   const _ProfileContent({
     required this.bundle,
+    required this.pushState,
     required this.isUploading,
     required this.onChangePhoto,
     required this.onEdit,
+    required this.onOpenNotifications,
     required this.onOpenWarnings,
     required this.onOpenHelp,
     required this.onSignOut,
   });
 
   final MemberBundle bundle;
+  final WebPushBrowserState? pushState;
   final bool isUploading;
   final VoidCallback onChangePhoto;
   final VoidCallback onEdit;
+  final VoidCallback onOpenNotifications;
   final VoidCallback onOpenWarnings;
   final VoidCallback onOpenHelp;
   final VoidCallback onSignOut;
@@ -402,6 +412,49 @@ class _ProfileContent extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         GlassCard(
+          onTap: onOpenNotifications,
+          accentColor: pushState?.isEnabled == true
+              ? AppColors.rainbowGreen
+              : AppColors.rainbowBlue,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(
+                pushState?.isEnabled == true
+                    ? Icons.notifications_active_rounded
+                    : Icons.notifications_outlined,
+                color: p.readableAccent(
+                  pushState?.isEnabled == true
+                      ? AppColors.rainbowGreen
+                      : AppColors.rainbowBlue,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Notificações Push (PWA)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      _pushSubtitle(pushState),
+                      style: TextStyle(fontSize: 12.5, color: p.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: p.textMuted),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        GlassCard(
           onTap: onOpenWarnings,
           accentColor: AppColors.rainbowCoral,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -479,6 +532,17 @@ class _ProfileContent extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  String _pushSubtitle(WebPushBrowserState? state) {
+    if (state == null) return 'Avisos de festas, cursos e comunicados';
+    if (state.isEnabled) return 'Ativadas neste aparelho';
+    if (state.needsIosInstall) {
+      return 'Adicione à Tela de Início no iOS para ativar';
+    }
+    if (state.isBlocked) return 'Bloqueadas nas configurações do navegador';
+    if (!state.supported) return 'Histórico de comunicados da Casa';
+    return 'Toque para ativar neste aparelho';
   }
 
   String _display(String? v) {

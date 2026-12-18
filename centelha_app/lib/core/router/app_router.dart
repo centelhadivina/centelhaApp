@@ -10,6 +10,7 @@ import '../../features/auth/presentation/screens/register_cpf_screen.dart';
 import '../../features/help/presentation/screens/help_screen.dart';
 import '../../features/home/presentation/screens/main_shell_screen.dart';
 import '../../features/member/presentation/screens/edit_profile_screen.dart';
+import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/warnings/presentation/screens/warnings_screen.dart';
 import '../providers/supabase_provider.dart';
 
@@ -76,6 +77,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/warnings',
         builder: (_, _) => const WarningsScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (_, _) => const NotificationsScreen(),
       ),
       GoRoute(
         path: '/help',

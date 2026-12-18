@@ -31,7 +31,19 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Detect Flutter project directory
+        id: app_dir
+        run: |
+          if [ -f "pubspec.yaml" ]; then
+            echo "path=." >> "$GITHUB_OUTPUT"
+          elif [ -f "centelha_app/pubspec.yaml" ]; then
+            echo "path=centelha_app" >> "$GITHUB_OUTPUT"
+          else
+            echo "pubspec.yaml not found" && exit 1
+          fi
+
       - name: Install dependencies
+        working-directory: ${{ steps.app_dir.outputs.path }}
         run: flutter pub get
 
       - name: Determine GitHub Pages base-href
@@ -46,18 +58,19 @@ jobs:
           fi
 
       - name: Build Flutter Web PWA
+        working-directory: ${{ steps.app_dir.outputs.path }}
         run: |
           flutter build web --release \
             --base-href "${{ steps.base_href.outputs.value }}"
 
       - name: Prepare GitHub Pages artifacts
-        run: |
-          touch build/web/.nojekyll
+        working-directory: ${{ steps.app_dir.outputs.path }}
+        run: touch build/web/.nojekyll
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: build/web
+          path: ${{ steps.app_dir.outputs.path }}/build/web
 
       - name: Deploy to GitHub Pages
         id: deployment

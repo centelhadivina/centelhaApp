@@ -13,6 +13,7 @@ import '../../../member/presentation/providers/member_provider.dart';
 import '../../../member/presentation/screens/guides_screen.dart';
 import '../../../member/presentation/screens/profile_screen.dart';
 import '../../../member/presentation/screens/spiritual_history_screen.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
 import 'home_screen.dart';
 
 class _NavDestination {
@@ -47,6 +48,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final member = ref.watch(memberBundleProvider).valueOrNull;
+    final pushState = ref.watch(pushControllerProvider).valueOrNull;
     final showGuidesTab = member?.canAccessGuides ?? false;
 
     final destinations = <_NavDestination>[
@@ -118,6 +120,39 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
         ),
         actions: [
           const ThemeToggleButton(),
+          IconButton(
+            tooltip: 'Notificações',
+            onPressed: () => context.push('/notifications'),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  pushState?.isEnabled == true
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_none_rounded,
+                  color: pushState?.isEnabled == true
+                      ? p.readableAccent(AppColors.rainbowGreen)
+                      : p.readableAccent(AppColors.rainbowBlue),
+                  size: 22,
+                ),
+                if (pushState != null &&
+                    !pushState.isEnabled &&
+                    (pushState.supported || pushState.needsIosInstall))
+                  Positioned(
+                    right: -1,
+                    top: -1,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.rainbowCoral,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           IconButton(
             tooltip: 'Advertências e Suspensões',
             onPressed: () => context.push('/warnings'),

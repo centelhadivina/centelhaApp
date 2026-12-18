@@ -8,6 +8,7 @@ import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/ribbon_badge.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../member/presentation/providers/member_provider.dart';
+import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../warnings/presentation/providers/warnings_provider.dart';
 import '../../domain/entities/home_feed.dart';
 import '../providers/home_provider.dart';
@@ -35,6 +36,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final memberAsync = ref.watch(memberBundleProvider);
     final feedAsync = ref.watch(homeFeedProvider);
     final warningsAsync = ref.watch(warningsSummaryProvider);
+    final pushAsync = ref.watch(pushControllerProvider);
+    final pushState = pushAsync.valueOrNull;
+    final bannerDismissed = ref.watch(pushBannerDismissedProvider);
+
+    final showPushPrompt = !bannerDismissed &&
+        pushState != null &&
+        !pushState.isEnabled &&
+        !pushState.isBlocked &&
+        (pushState.supported || pushState.needsIosInstall);
 
     final member = memberAsync.valueOrNull;
     final firstName = (member?.profile.nome ?? 'Médium')
@@ -136,6 +146,85 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
           ),
+
+          // Prompt amigável para ativar notificações Push no PWA (Android, iOS e Desktop)
+          if (showPushPrompt) ...[
+            const SizedBox(height: 14),
+            GlassCard(
+              onTap: () => context.push('/notifications'),
+              accentColor: pushState.needsIosInstall
+                  ? AppColors.rainbowYellow
+                  : AppColors.rainbowBlue,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: (pushState.needsIosInstall
+                              ? AppColors.rainbowYellow
+                              : AppColors.rainbowBlue)
+                          .withValues(alpha: p.isDark ? 0.18 : 0.14),
+                    ),
+                    child: Icon(
+                      pushState.needsIosInstall
+                          ? Icons.ios_share_rounded
+                          : Icons.notifications_active_outlined,
+                      size: 20,
+                      color: p.readableAccent(
+                        pushState.needsIosInstall
+                            ? AppColors.rainbowYellow
+                            : AppColors.rainbowBlue,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pushState.needsIosInstall
+                              ? 'Receba avisos no iPhone / iPad'
+                              : 'Ative as notificações da Casa',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          pushState.needsIosInstall
+                              ? 'Toque aqui para ver como adicionar à Tela de Início e liberar push.'
+                              : 'Receba avisos de festas, cursos e comunicados mesmo com o app fechado.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: p.textSecondary,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Dispensar',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => ref
+                        .read(pushBannerDismissedProvider.notifier)
+                        .dismiss(),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: p.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           // Dynamic alert if user has active suspension/warnings
           if (warningsAsync.valueOrNull != null &&
