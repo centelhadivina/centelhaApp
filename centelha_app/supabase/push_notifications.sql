@@ -5,8 +5,14 @@
 -- (fornece a função `public.get_my_numero_cadastro()`).
 -- =============================================================================
 
--- 1. Helper: verifica se o usuário autenticado é administrador/secretaria
---    na Cláudia (`usuarios_sistema` ativo com nível 1..4) para disparo de push.
+-- 0. Flag de habilitação de envio de push por usuário na Cláudia
+--    Por padrão `false`: apenas admins (nivel_permissao = 4) podem enviar,
+--    ou usuários que um admin habilitar explicitamente (`enviar_push = true`).
+ALTER TABLE public.usuarios_sistema
+  ADD COLUMN IF NOT EXISTS enviar_push boolean NOT NULL DEFAULT false;
+
+-- 1. Helper: verifica se o usuário autenticado é admin (nível 4) ou foi
+--    habilitado na Cláudia (`enviar_push = true`) para disparar push.
 CREATE OR REPLACE FUNCTION public.is_push_admin()
 RETURNS boolean
 LANGUAGE sql
@@ -20,11 +26,14 @@ AS $$
       FROM public.usuarios_sistema us
       WHERE lower(us.email) = lower(auth.jwt() ->> 'email')
         AND COALESCE(us.ativo, false)
-        AND us.nivel_permissao BETWEEN 1 AND 4
+        AND (
+          us.nivel_permissao = 4
+          OR COALESCE(us.enviar_push, false) = true
+        )
     );
 $$;
 
-REVOKE ALL ON FUNCTION public.is_push_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_push_admin() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_push_admin() TO authenticated;
 
 -- 2. Helper: resolve o núcleo do usuário autenticado (CCU / CPO)
@@ -61,7 +70,7 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.get_my_nucleo() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_my_nucleo() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_nucleo() TO authenticated;
 
 -- 3. Tabela de inscrições Web Push (um usuário pode ter vários dispositivos:
@@ -228,5 +237,5 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.app_push_stats() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.app_push_stats() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.app_push_stats() TO authenticated;

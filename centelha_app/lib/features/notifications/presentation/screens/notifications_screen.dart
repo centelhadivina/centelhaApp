@@ -208,7 +208,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 if (isAdmin) ...[
                   const SectionHeader(
                     title: 'Enviar Notificação Push',
-                    subtitle: 'Acesso exclusivo da Secretaria e Dirigentes',
+                    subtitle: 'Exclusivo para administradores e habilitados na Cláudia',
                     accentColor: AppColors.rainbowLilac,
                   ),
                   const SizedBox(height: 12),

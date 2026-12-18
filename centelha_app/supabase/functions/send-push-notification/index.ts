@@ -110,21 +110,26 @@ Deno.serve(async (req: Request) => {
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
     // Qualquer médium autenticado pode disparar `self_test` para seus próprios dispositivos;
-    // envios para outros públicos exigem permissão de admin/secretaria (`usuarios_sistema`).
+    // envios em massa exigem usuário ativo em `usuarios_sistema` que seja Admin (nível 4)
+    // ou habilitado explicitamente na Cláudia (`enviar_push = true`).
     if (targetType !== "self_test") {
       const email = (user.email ?? "").trim().toLowerCase();
       const { data: sysUser } = await adminClient
         .from("usuarios_sistema")
-        .select("nivel_permissao, ativo")
+        .select("nivel_permissao, ativo, enviar_push")
         .ilike("email", email)
         .eq("ativo", true)
         .limit(1)
         .maybeSingle();
 
       const nivel = Number(sysUser?.nivel_permissao ?? 0);
-      if (!sysUser || nivel < 1 || nivel > 4) {
+      const isAllowed = Boolean(sysUser) && (nivel === 4 || sysUser?.enviar_push === true);
+      if (!isAllowed) {
         return jsonResponse(
-          { error: "Apenas dirigentes ou secretaria podem enviar notificações em massa." },
+          {
+            error:
+              "Apenas administradores ou usuários habilitados na Cláudia podem enviar notificações.",
+          },
           403,
         );
       }
