@@ -8,6 +8,74 @@
 --    e NÃO entra em `usuarios_sistema`, portanto NÃO acessa a Cláudia.
 -- =============================================================================
 
+-- =============================================================================
+-- 0. RPC segura para busca de CPF na tela "Criar Usuário" (antes do login)
+--    Mantém a tabela `cadastro` protegida contra leitura anônima direta,
+--    retornando apenas os dados mínimos para confirmar o cadastro.
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.buscar_membro_por_cpf(p_cpf text)
+RETURNS TABLE (
+  cadastro_id uuid,
+  numero_cadastro text,
+  nome text,
+  nucleo text,
+  email text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_digits text := regexp_replace(COALESCE(p_cpf, ''), '\D', '', 'g');
+  v_trimmed text := ltrim(v_digits, '0');
+BEGIN
+  IF length(v_digits) <> 11 THEN
+    RETURN;
+  END IF;
+
+  -- 1. Busca principal na tabela `public.cadastro`
+  RETURN QUERY
+  SELECT
+    c.id AS cadastro_id,
+    btrim(COALESCE(c."CADASTRO", '')) AS numero_cadastro,
+    btrim(COALESCE(c."NOME", '')) AS nome,
+    NULLIF(btrim(COALESCE(c."NUCLEO", '')), '') AS nucleo,
+    NULLIF(btrim(COALESCE(c."E-MAIL", '')), '') AS email
+  FROM public.cadastro c
+  WHERE regexp_replace(COALESCE(c."CPF", ''), '\D', '', 'g') = v_digits
+     OR (
+       v_trimmed <> ''
+       AND ltrim(regexp_replace(COALESCE(c."CPF", ''), '\D', '', 'g'), '0') = v_trimmed
+     )
+  LIMIT 1;
+
+  IF FOUND THEN
+    RETURN;
+  END IF;
+
+  -- 2. Fallback na tabela `public.usuarios`
+  RETURN QUERY
+  SELECT
+    u.id AS cadastro_id,
+    btrim(COALESCE(u.numero_cadastro::text, '')) AS numero_cadastro,
+    btrim(COALESCE(u.nome::text, '')) AS nome,
+    NULLIF(btrim(COALESCE(u.nucleo_pertence::text, '')), '') AS nucleo,
+    NULLIF(btrim(COALESCE(u.email::text, '')), '') AS email
+  FROM public.usuarios u
+  WHERE regexp_replace(COALESCE(u.cpf::text, ''), '\D', '', 'g') = v_digits
+     OR (
+       v_trimmed <> ''
+       AND ltrim(regexp_replace(COALESCE(u.cpf::text, ''), '\D', '', 'g'), '0') = v_trimmed
+     )
+  LIMIT 1;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.buscar_membro_por_cpf(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.buscar_membro_por_cpf(text) TO anon, authenticated;
+
+-- =============================================================================
 -- 1. Tabela dedicada de vínculo do App (completamente isolada da Cláudia)
 CREATE TABLE IF NOT EXISTS public.app_usuarios (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,

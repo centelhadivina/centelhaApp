@@ -40,13 +40,50 @@ class AuthRemoteDataSource {
     final digits = CpfUtils.onlyDigits(rawCpf);
     if (digits.length != 11) return null;
     final formatted = CpfUtils.formatCpf(digits);
+    final noLeadingZeros = digits.replaceFirst(RegExp(r'^0+'), '');
 
-    // 1. Busca principal na tabela `cadastro`
+    // 1. Busca segura via RPC `buscar_membro_por_cpf` (funciona mesmo com RLS
+    // bloqueando leitura direta de `cadastro` para usuários anônimos)
     try {
+      final rpcRes = await _client.rpc(
+        'buscar_membro_por_cpf',
+        params: {'p_cpf': digits},
+      );
+      Map<String, dynamic>? row;
+      if (rpcRes is List && rpcRes.isNotEmpty && rpcRes.first is Map) {
+        row = Map<String, dynamic>.from(rpcRes.first as Map);
+      } else if (rpcRes is Map && rpcRes.isNotEmpty) {
+        row = Map<String, dynamic>.from(rpcRes);
+      }
+      if (row != null && (row['nome'] ?? '').toString().trim().isNotEmpty) {
+        return CpfLookupResult(
+          cadastroId: (row['cadastro_id'] ?? row['id'] ?? '').toString(),
+          numeroCadastro: (row['numero_cadastro'] ?? '').toString().trim(),
+          nome: (row['nome'] ?? '').toString().trim(),
+          cpf: formatted,
+          nucleo: row['nucleo']?.toString().trim(),
+          existingEmail: row['email']?.toString().trim(),
+        );
+      }
+    } catch (_) {
+      // Continua para fallback direto nas tabelas caso a RPC ainda não exista
+    }
+
+    // 2. Fallback direto na tabela `cadastro` (trata espaços extras e zeros à esquerda)
+    try {
+      final filters = <String>[
+        'CPF.eq.$formatted',
+        'CPF.eq.$digits',
+        'CPF.ilike.%$formatted%',
+        'CPF.ilike.%$digits%',
+        if (noLeadingZeros.isNotEmpty && noLeadingZeros != digits)
+          'CPF.eq.$noLeadingZeros',
+      ].join(',');
+
       final rows = await _client
           .from('cadastro')
           .select('id, CADASTRO, NOME, CPF, NUCLEO, "E-MAIL"')
-          .or('CPF.eq.$formatted,CPF.eq.$digits')
+          .or(filters)
           .limit(1);
 
       if (rows.isNotEmpty) {
@@ -64,12 +101,21 @@ class AuthRemoteDataSource {
       // Tenta fallback em `usuarios`
     }
 
-    // 2. Fallback na tabela `usuarios`
+    // 3. Fallback na tabela `usuarios`
     try {
+      final filters = <String>[
+        'cpf.eq.$formatted',
+        'cpf.eq.$digits',
+        'cpf.ilike.%$formatted%',
+        'cpf.ilike.%$digits%',
+        if (noLeadingZeros.isNotEmpty && noLeadingZeros != digits)
+          'cpf.eq.$noLeadingZeros',
+      ].join(',');
+
       final rows = await _client
           .from('usuarios')
           .select('id, numero_cadastro, nome, cpf, nucleo_pertence, email')
-          .or('cpf.eq.$formatted,cpf.eq.$digits')
+          .or(filters)
           .limit(1);
 
       if (rows.isNotEmpty) {
