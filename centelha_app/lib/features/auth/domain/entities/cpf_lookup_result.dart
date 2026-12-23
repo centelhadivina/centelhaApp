@@ -1,3 +1,5 @@
+import '../../../../core/utils/member_status_utils.dart';
+
 class CpfLookupResult {
   const CpfLookupResult({
     required this.cadastroId,
@@ -6,6 +8,7 @@ class CpfLookupResult {
     required this.cpf,
     this.nucleo,
     this.existingEmail,
+    this.status,
   });
 
   final String cadastroId;
@@ -14,6 +17,9 @@ class CpfLookupResult {
   final String cpf;
   final String? nucleo;
   final String? existingEmail;
+  final String? status;
+
+  bool get isStatusAllowed => MemberStatusUtils.isAllowed(status);
 }
 
 class SignUpOutcome {

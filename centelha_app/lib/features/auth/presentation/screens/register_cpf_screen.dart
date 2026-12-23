@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/cpf_utils.dart';
+import '../../../../core/utils/member_status_utils.dart';
 import '../../../../core/widgets/aurora_background.dart';
 import '../../../../core/widgets/glass_card.dart';
 import '../../../../core/widgets/glass_text_field.dart';
@@ -57,6 +58,13 @@ class _RegisterCpfScreenState extends ConsumerState<RegisterCpfScreen> {
       setState(() {
         _cpfNotFoundMessage =
             'CPF não encontrado no cadastro da Centelha. Verifique os dígitos ou procure a secretaria.';
+      });
+      return;
+    }
+
+    if (!result.isStatusAllowed) {
+      setState(() {
+        _cpfNotFoundMessage = MemberStatusUtils.deniedMessage(result.status);
       });
       return;
     }

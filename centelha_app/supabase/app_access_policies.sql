@@ -30,13 +30,17 @@ AS $$
 $$;
 
 -- 1. RPC segura para busca de CPF na tela "Criar Usuário" (antes do login)
+--    Retorna também o `status` atual para permitir cadastro apenas de
+--    MEMBRO ATIVO e ESTAGIÁRIO.
+DROP FUNCTION IF EXISTS public.buscar_membro_por_cpf(text);
 CREATE OR REPLACE FUNCTION public.buscar_membro_por_cpf(p_cpf text)
 RETURNS TABLE (
   cadastro_id uuid,
   numero_cadastro text,
   nome text,
   nucleo text,
-  email text
+  email text,
+  status text
 )
 LANGUAGE plpgsql
 STABLE
@@ -51,14 +55,25 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Busca na tabela `public.cadastro` ATUAL (não `cadastro_old`)
+  -- Busca na tabela `public.cadastro` ATUAL + status em `membros_historico`/`usuarios`
   RETURN QUERY
   SELECT
     c.id AS cadastro_id,
     btrim(COALESCE(c."CADASTRO", '')) AS numero_cadastro,
     btrim(COALESCE(c."NOME", '')) AS nome,
     NULLIF(btrim(COALESCE(c."NUCLEO", '')), '') AS nucleo,
-    NULLIF(btrim(COALESCE(c."E-MAIL", '')), '') AS email
+    NULLIF(btrim(COALESCE(c."E-MAIL", '')), '') AS email,
+    COALESCE(
+      (SELECT NULLIF(btrim(mh.status::text), '')
+       FROM public.membros_historico mh
+       WHERE public.normalizar_cadastro(mh.cadastro::text) = public.normalizar_cadastro(c."CADASTRO")
+       ORDER BY mh.updated_at DESC NULLS LAST
+       LIMIT 1),
+      (SELECT NULLIF(btrim(u.status_atual::text), '')
+       FROM public.usuarios u
+       WHERE public.normalizar_cadastro(u.numero_cadastro::text) = public.normalizar_cadastro(c."CADASTRO")
+       LIMIT 1)
+    ) AS status
   FROM public.cadastro c
   WHERE regexp_replace(COALESCE(c."CPF", ''), '\D', '', 'g') = v_digits
      OR (
@@ -78,7 +93,15 @@ BEGIN
     btrim(COALESCE(u.numero_cadastro::text, '')) AS numero_cadastro,
     btrim(COALESCE(u.nome::text, '')) AS nome,
     NULLIF(btrim(COALESCE(u.nucleo_pertence::text, '')), '') AS nucleo,
-    NULLIF(btrim(COALESCE(u.email::text, '')), '') AS email
+    NULLIF(btrim(COALESCE(u.email::text, '')), '') AS email,
+    COALESCE(
+      (SELECT NULLIF(btrim(mh.status::text), '')
+       FROM public.membros_historico mh
+       WHERE public.normalizar_cadastro(mh.cadastro::text) = public.normalizar_cadastro(u.numero_cadastro::text)
+       ORDER BY mh.updated_at DESC NULLS LAST
+       LIMIT 1),
+      NULLIF(btrim(u.status_atual::text), '')
+    ) AS status
   FROM public.usuarios u
   WHERE regexp_replace(COALESCE(u.cpf::text, ''), '\D', '', 'g') = v_digits
      OR (
@@ -91,6 +114,72 @@ $$;
 
 REVOKE ALL ON FUNCTION public.buscar_membro_por_cpf(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.buscar_membro_por_cpf(text) TO anon, authenticated;
+
+-- 1.5 RPC para validar no login se o membro autenticado é MEMBRO ATIVO ou ESTAGIÁRIO
+CREATE OR REPLACE FUNCTION public.verificar_status_acesso_app()
+RETURNS TABLE (
+  permitido boolean,
+  status text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_norm_cad text;
+  v_status text;
+  v_norm_status text;
+  v_ok boolean := false;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  v_norm_cad := public.normalizar_cadastro(public.get_my_numero_cadastro());
+  IF v_norm_cad IS NULL THEN
+    RETURN QUERY SELECT false, NULL::text;
+    RETURN;
+  END IF;
+
+  SELECT COALESCE(
+    (SELECT NULLIF(btrim(mh.status::text), '')
+     FROM public.membros_historico mh
+     WHERE public.normalizar_cadastro(mh.cadastro::text) = v_norm_cad
+     ORDER BY mh.updated_at DESC NULLS LAST
+     LIMIT 1),
+    (SELECT NULLIF(btrim(u.status_atual::text), '')
+     FROM public.usuarios u
+     WHERE public.normalizar_cadastro(u.numero_cadastro::text) = v_norm_cad
+     LIMIT 1)
+  ) INTO v_status;
+
+  v_norm_status := translate(
+    upper(btrim(COALESCE(v_status, ''))),
+    'ÁÀÃÂÉÊÍÓÔÕÚÇ',
+    'AAAAEEIOOOUC'
+  );
+
+  IF v_norm_status <> ''
+     AND v_norm_status NOT LIKE '%DESLIG%'
+     AND v_norm_status NOT LIKE '%DESIST%'
+     AND v_norm_status NOT LIKE '%INATIV%'
+     AND v_norm_status NOT LIKE '%AFASTAD%'
+     AND v_norm_status NOT LIKE '%EXCLU%'
+     AND (
+       v_norm_status = 'MEMBRO ATIVO'
+       OR v_norm_status = 'ATIVO'
+       OR v_norm_status LIKE '%ESTAGI%'
+     ) THEN
+    v_ok := true;
+  END IF;
+
+  RETURN QUERY SELECT v_ok, v_status;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.verificar_status_acesso_app() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.verificar_status_acesso_app() TO authenticated;
 
 -- 2. Tabela dedicada de vínculo do App (corrige FK antiga de `cadastro_old`)
 CREATE TABLE IF NOT EXISTS public.app_usuarios (

@@ -5,9 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/member_status_utils.dart';
 import '../../../../core/widgets/aurora_background.dart';
 import '../../../../core/widgets/centelha_logo.dart';
+import '../../../../core/widgets/glass_card.dart';
+import '../../../../core/widgets/rainbow_button.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../consultations/presentation/screens/consultations_screen.dart';
 import '../../../member/presentation/providers/member_provider.dart';
 import '../../../member/presentation/screens/guides_screen.dart';
@@ -48,6 +52,83 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final member = ref.watch(memberBundleProvider).valueOrNull;
+
+    // Bloqueia sessões já salvas se o status do membro deixou de ser ATIVO/ESTAGIÁRIO
+    if (member != null && !member.isStatusAllowed) {
+      return Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          title: const Row(
+            children: [
+              CentelhaLogo(size: 32),
+              SizedBox(width: 10),
+              Text('A Centelha Divina'),
+            ],
+          ),
+          actions: const [
+            ThemeToggleButton(),
+            SizedBox(width: 6),
+          ],
+        ),
+        body: AuroraBackground(
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: GlassCard(
+                    showRainbowTopBar: true,
+                    accentColor: AppColors.danger,
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Icon(
+                          Icons.lock_person_outlined,
+                          color: AppColors.danger,
+                          size: 46,
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Acesso Restrito',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          MemberStatusUtils.deniedMessage(member.history.status),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: p.textSecondary,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        RainbowButton(
+                          label: 'Sair da Conta',
+                          icon: Icons.logout_rounded,
+                          onPressed: () => ref
+                              .read(authControllerProvider.notifier)
+                              .signOut(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final pushState = ref.watch(pushControllerProvider).valueOrNull;
     final showGuidesTab = member?.canAccessGuides ?? false;
 

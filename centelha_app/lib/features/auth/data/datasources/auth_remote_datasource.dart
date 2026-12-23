@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/utils/cpf_utils.dart';
+import '../../../../core/utils/member_status_utils.dart';
 import '../../domain/entities/cpf_lookup_result.dart';
 
 class AuthRemoteDataSource {
@@ -26,6 +27,84 @@ class AuthRemoteDataSource {
     } on AuthException catch (e) {
       throw Exception(_mapAuthError(e.message));
     }
+
+    // Regra de negócio: somente MEMBRO ATIVO e ESTAGIÁRIO podem logar no app
+    final check = await _verifyAuthenticatedMemberStatus();
+    if (!check.allowed) {
+      await _client.auth.signOut();
+      throw Exception(MemberStatusUtils.deniedMessage(check.status));
+    }
+  }
+
+  Future<({bool allowed, String? status})> _verifyAuthenticatedMemberStatus() async {
+    // 1. Tenta RPC autoritativa no Postgres
+    try {
+      final rpcRes = await _client.rpc('verificar_status_acesso_app');
+      Map<String, dynamic>? row;
+      if (rpcRes is List && rpcRes.isNotEmpty && rpcRes.first is Map) {
+        row = Map<String, dynamic>.from(rpcRes.first as Map);
+      } else if (rpcRes is Map && rpcRes.isNotEmpty) {
+        row = Map<String, dynamic>.from(rpcRes);
+      }
+      if (row != null) {
+        final status = row['status']?.toString().trim();
+        final allowed = row['permitido'] == true ||
+            MemberStatusUtils.isAllowed(status);
+        return (allowed: allowed, status: status);
+      }
+    } catch (_) {}
+
+    // 2. Fallback consultando diretamente `membros_historico` / `usuarios`
+    try {
+      final user = _client.auth.currentUser;
+      final metadata = user?.userMetadata ?? <String, dynamic>{};
+      String? numeroCadastro = metadata['numero_cadastro']?.toString().trim();
+
+      if (numeroCadastro == null || numeroCadastro.isEmpty) {
+        try {
+          final rpcCad = await _client.rpc('get_my_numero_cadastro');
+          numeroCadastro = rpcCad?.toString().trim();
+        } catch (_) {}
+      }
+      if (numeroCadastro == null || numeroCadastro.isEmpty) {
+        try {
+          final rpcCad = await _client.rpc('get_user_numero_cadastro');
+          numeroCadastro = rpcCad?.toString().trim();
+        } catch (_) {}
+      }
+
+      if (numeroCadastro != null && numeroCadastro.isNotEmpty) {
+        final variants = _cadastroVariants(numeroCadastro);
+        final histRows = await _client
+            .from('membros_historico')
+            .select('status')
+            .inFilter('cadastro', variants)
+            .order('updated_at', ascending: false)
+            .limit(1);
+        if (histRows.isNotEmpty) {
+          final status = histRows.first['status']?.toString().trim();
+          return (
+            allowed: MemberStatusUtils.isAllowed(status),
+            status: status,
+          );
+        }
+
+        final userRows = await _client
+            .from('usuarios')
+            .select('status_atual')
+            .inFilter('numero_cadastro', variants)
+            .limit(1);
+        if (userRows.isNotEmpty) {
+          final status = userRows.first['status_atual']?.toString().trim();
+          return (
+            allowed: MemberStatusUtils.isAllowed(status),
+            status: status,
+          );
+        }
+      }
+    } catch (_) {}
+
+    return (allowed: false, status: null);
   }
 
   Future<void> sendPasswordReset(String email) async {
@@ -42,8 +121,7 @@ class AuthRemoteDataSource {
     final formatted = CpfUtils.formatCpf(digits);
     final noLeadingZeros = digits.replaceFirst(RegExp(r'^0+'), '');
 
-    // 1. Busca segura via RPC `buscar_membro_por_cpf` (funciona mesmo com RLS
-    // bloqueando leitura direta de `cadastro` para usuários anônimos)
+    // 1. Busca segura via RPC `buscar_membro_por_cpf` (já retorna também o `status`)
     try {
       final rpcRes = await _client.rpc(
         'buscar_membro_por_cpf',
@@ -56,13 +134,19 @@ class AuthRemoteDataSource {
         row = Map<String, dynamic>.from(rpcRes);
       }
       if (row != null && (row['nome'] ?? '').toString().trim().isNotEmpty) {
+        final numCad = (row['numero_cadastro'] ?? '').toString().trim();
+        var status = row['status']?.toString().trim();
+        if (status == null || status.isEmpty) {
+          status = await _lookupStatusFallback(numCad);
+        }
         return CpfLookupResult(
           cadastroId: (row['cadastro_id'] ?? row['id'] ?? '').toString(),
-          numeroCadastro: (row['numero_cadastro'] ?? '').toString().trim(),
+          numeroCadastro: numCad,
           nome: (row['nome'] ?? '').toString().trim(),
           cpf: formatted,
           nucleo: row['nucleo']?.toString().trim(),
           existingEmail: row['email']?.toString().trim(),
+          status: status,
         );
       }
     } catch (_) {
@@ -88,18 +172,19 @@ class AuthRemoteDataSource {
 
       if (rows.isNotEmpty) {
         final row = rows.first;
+        final numCad = (row['CADASTRO'] ?? '').toString().trim();
+        final status = await _lookupStatusFallback(numCad);
         return CpfLookupResult(
           cadastroId: row['id'].toString(),
-          numeroCadastro: (row['CADASTRO'] ?? '').toString().trim(),
+          numeroCadastro: numCad,
           nome: (row['NOME'] ?? '').toString().trim(),
           cpf: (row['CPF'] ?? formatted).toString().trim(),
           nucleo: row['NUCLEO']?.toString().trim(),
           existingEmail: row['E-MAIL']?.toString().trim(),
+          status: status,
         );
       }
-    } catch (_) {
-      // Tenta fallback em `usuarios`
-    }
+    } catch (_) {}
 
     // 3. Fallback na tabela `usuarios`
     try {
@@ -114,7 +199,9 @@ class AuthRemoteDataSource {
 
       final rows = await _client
           .from('usuarios')
-          .select('id, numero_cadastro, nome, cpf, nucleo_pertence, email')
+          .select(
+            'id, numero_cadastro, nome, cpf, nucleo_pertence, email, status_atual',
+          )
           .or(filters)
           .limit(1);
 
@@ -127,7 +214,40 @@ class AuthRemoteDataSource {
           cpf: (row['cpf'] ?? formatted).toString().trim(),
           nucleo: row['nucleo_pertence']?.toString().trim(),
           existingEmail: row['email']?.toString().trim(),
+          status: row['status_atual']?.toString().trim(),
         );
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  Future<String?> _lookupStatusFallback(String numeroCadastro) async {
+    final variants = _cadastroVariants(numeroCadastro);
+    if (variants.isEmpty) return null;
+
+    try {
+      final hist = await _client
+          .from('membros_historico')
+          .select('status')
+          .inFilter('cadastro', variants)
+          .order('updated_at', ascending: false)
+          .limit(1);
+      if (hist.isNotEmpty) {
+        final s = hist.first['status']?.toString().trim();
+        if (s != null && s.isNotEmpty) return s;
+      }
+    } catch (_) {}
+
+    try {
+      final usr = await _client
+          .from('usuarios')
+          .select('status_atual')
+          .inFilter('numero_cadastro', variants)
+          .limit(1);
+      if (usr.isNotEmpty) {
+        final s = usr.first['status_atual']?.toString().trim();
+        if (s != null && s.isNotEmpty) return s;
       }
     } catch (_) {}
 
@@ -139,6 +259,10 @@ class AuthRemoteDataSource {
     required String email,
     required String password,
   }) async {
+    if (!member.isStatusAllowed) {
+      throw Exception(MemberStatusUtils.deniedMessage(member.status));
+    }
+
     final cleanEmail = email.trim().toLowerCase();
     try {
       final response = await _client.auth.signUp(
@@ -197,6 +321,19 @@ class AuthRemoteDataSource {
 
   Future<void> signOut() async {
     await _client.auth.signOut();
+  }
+
+  List<String> _cadastroVariants(String raw) {
+    final clean = raw.trim();
+    if (clean.isEmpty) return const [];
+    final digits = CpfUtils.onlyDigits(clean);
+    final trimmed = digits.replaceFirst(RegExp(r'^0+'), '');
+    return <String>{
+      clean,
+      if (digits.isNotEmpty) digits,
+      if (trimmed.isNotEmpty) trimmed,
+      if (trimmed.isNotEmpty && trimmed.length < 5) trimmed.padLeft(5, '0'),
+    }.toList();
   }
 
   String _mapAuthError(String message) {

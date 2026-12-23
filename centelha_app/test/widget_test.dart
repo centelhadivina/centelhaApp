@@ -1,5 +1,6 @@
 import 'package:centelha_app/core/utils/cpf_utils.dart';
 import 'package:centelha_app/core/utils/date_utils.dart';
+import 'package:centelha_app/core/utils/member_status_utils.dart';
 import 'package:centelha_app/core/utils/ribbon_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +51,27 @@ void main() {
       expect(RibbonUtils.canAccessGuides('GRAU ÍNDIGO'), isFalse);
       expect(RibbonUtils.canAccessGuides('GRAU LILÁS'), isFalse);
       expect(RibbonUtils.canAccessGuides(null), isFalse);
+    });
+  });
+
+  group('MemberStatusUtils', () {
+    test('allows only MEMBRO ATIVO and ESTAGIÁRIO', () {
+      expect(MemberStatusUtils.isAllowed('MEMBRO ATIVO'), isTrue);
+      expect(MemberStatusUtils.isAllowed('Membro Ativo'), isTrue);
+      expect(MemberStatusUtils.isAllowed('ATIVO'), isTrue);
+      expect(MemberStatusUtils.isAllowed('ESTAGIÁRIO'), isTrue);
+      expect(MemberStatusUtils.isAllowed('ESTAGIARIO'), isTrue);
+      expect(MemberStatusUtils.isAllowed('EM ESTÁGIO'), isTrue);
+      expect(MemberStatusUtils.isAllowed('ESTAGIÁRIO ATIVO'), isTrue);
+
+      expect(MemberStatusUtils.isAllowed('DESLIGADO'), isFalse);
+      expect(MemberStatusUtils.isAllowed('DESISTENTE'), isFalse);
+      expect(MemberStatusUtils.isAllowed('DESISTÊNCIA ESTÁGIO'), isFalse);
+      expect(MemberStatusUtils.isAllowed('ESTAGIÁRIO DESLIGADO'), isFalse);
+      expect(MemberStatusUtils.isAllowed('INATIVO'), isFalse);
+      expect(MemberStatusUtils.isAllowed('AFASTADO'), isFalse);
+      expect(MemberStatusUtils.isAllowed(null), isFalse);
+      expect(MemberStatusUtils.isAllowed(''), isFalse);
     });
   });
 }
