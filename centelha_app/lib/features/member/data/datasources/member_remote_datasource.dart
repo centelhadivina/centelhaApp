@@ -38,8 +38,24 @@ class MemberRemoteDataSource {
           .maybeSingle();
     } catch (_) {}
 
-    // 2. Prioridade para quem já tem login direto na Cláudia (`usuarios_sistema`)
-    // ou vínculo dedicado do app (`app_usuarios`)
+    // 2. Garante vínculo em `app_usuarios` no 1º login pós-confirmação de e-mail
+    // e resolve o `numero_cadastro` via RPC `get_my_numero_cadastro` (Cláudia ou App)
+    if (cpfMeta != null) {
+      try {
+        final linked = await _client.rpc(
+          'vincular_usuario_app',
+          params: {'p_cpf': CpfUtils.onlyDigits(cpfMeta)},
+        );
+        numeroCadastro ??= _nonEmpty(linked);
+      } catch (_) {}
+    }
+
+    try {
+      final myCad = await _client.rpc('get_my_numero_cadastro');
+      final resolved = _nonEmpty(myCad);
+      if (resolved != null) numeroCadastro = resolved;
+    } catch (_) {}
+
     if (numeroCadastro == null) {
       try {
         final rpcRes = await _client.rpc('get_user_numero_cadastro');
@@ -57,6 +73,8 @@ class MemberRemoteDataSource {
       } catch (_) {}
     }
 
+    final cadVariants = _cadastroVariants(numeroCadastro);
+
     // 3. Tenta localizar na tabela `cadastro`
     Map<String, dynamic>? cadastroRow;
     try {
@@ -67,11 +85,12 @@ class MemberRemoteDataSource {
             .eq('id', cadastroIdMeta)
             .maybeSingle();
       }
-      if (cadastroRow == null && numeroCadastro != null) {
+      if (cadastroRow == null && cadVariants.isNotEmpty) {
+        final orFilter = cadVariants.map((v) => 'CADASTRO.eq.$v').join(',');
         final rows = await _client
             .from('cadastro')
             .select('*')
-            .eq('CADASTRO', numeroCadastro)
+            .or(orFilter)
             .limit(1);
         if (rows.isNotEmpty) cadastroRow = rows.first;
       }
@@ -149,14 +168,17 @@ class MemberRemoteDataSource {
         _nonEmpty(metadata['nome']) ??
         'Médium';
 
-    // 5. Busca `membros_historico`
+    // 5. Busca `membros_historico` (aceita nº exato ou normalizado sem zeros à esquerda)
     Map<String, dynamic>? historicoRow;
+    final resolvedVariants = _cadastroVariants(resolvedCadastro);
     try {
-      if (resolvedCadastro.isNotEmpty) {
+      if (resolvedVariants.isNotEmpty) {
+        final orFilter =
+            resolvedVariants.map((v) => 'cadastro.eq.$v').join(',');
         final rows = await _client
             .from('membros_historico')
             .select('*')
-            .eq('cadastro', resolvedCadastro)
+            .or(orFilter)
             .order('updated_at', ascending: false)
             .limit(1);
         if (rows.isNotEmpty) historicoRow = rows.first;
@@ -180,12 +202,12 @@ class MemberRemoteDataSource {
     final gruposSocialExtras = <String>[];
     final gruposTarefaExtras = <String>[];
 
-    if (resolvedCadastro.isNotEmpty) {
+    if (resolvedVariants.isNotEmpty) {
       try {
         final rows = await _client
             .from('batismos')
             .select('*')
-            .eq('numero_cadastro', resolvedCadastro)
+            .inFilter('numero_cadastro', resolvedVariants)
             .order('data_batismo', ascending: false)
             .limit(1);
         if (rows.isNotEmpty) batismoRow = rows.first;
@@ -195,7 +217,7 @@ class MemberRemoteDataSource {
         final rows = await _client
             .from('jogos_orixa')
             .select('*')
-            .eq('numero_cadastro', resolvedCadastro)
+            .inFilter('numero_cadastro', resolvedVariants)
             .order('data_jogo', ascending: false)
             .limit(1);
         if (rows.isNotEmpty) jogoOrixaRow = rows.first;
@@ -205,7 +227,7 @@ class MemberRemoteDataSource {
         final rows = await _client
             .from('dados_mediunicos')
             .select('*')
-            .eq('membro_id', resolvedCadastro)
+            .inFilter('membro_id', resolvedVariants)
             .limit(1);
         if (rows.isNotEmpty) dadosMediunicosRow = rows.first;
       } catch (_) {}
@@ -214,7 +236,7 @@ class MemberRemoteDataSource {
         final rows = await _client
             .from('grupos_trabalhos_espirituais')
             .select('grupo_trabalho, atividade_espiritual')
-            .eq('numero_cadastro', resolvedCadastro);
+            .inFilter('numero_cadastro', resolvedVariants);
         for (final r in rows) {
           final g = _nonEmpty(r['grupo_trabalho']) ??
               _nonEmpty(r['atividade_espiritual']);
@@ -226,7 +248,7 @@ class MemberRemoteDataSource {
         final rows = await _client
             .from('grupos_acoes_sociais')
             .select('grupo_acao_social')
-            .eq('numero_cadastro', resolvedCadastro);
+            .inFilter('numero_cadastro', resolvedVariants);
         for (final r in rows) {
           final g = _nonEmpty(r['grupo_acao_social']);
           if (g != null) gruposSocialExtras.add(g);
@@ -237,7 +259,7 @@ class MemberRemoteDataSource {
         final rows = await _client
             .from('grupos_tarefas')
             .select('grupo_tarefa')
-            .eq('numero_cadastro', resolvedCadastro);
+            .inFilter('numero_cadastro', resolvedVariants);
         for (final r in rows) {
           final g = _nonEmpty(r['grupo_tarefa']);
           if (g != null) gruposTarefaExtras.add(g);
@@ -652,6 +674,20 @@ class MemberRemoteDataSource {
     return _nonEmpty(historicoRow?[key]) ??
         _nonEmpty(dadosMediunicosRow?[key]) ??
         '';
+  }
+
+  List<String> _cadastroVariants(String? raw) {
+    final clean = _nonEmpty(raw);
+    if (clean == null) return const [];
+    final digits = CpfUtils.onlyDigits(clean);
+    final trimmed = digits.replaceFirst(RegExp(r'^0+'), '');
+    final set = <String>{
+      clean,
+      if (digits.isNotEmpty) digits,
+      if (trimmed.isNotEmpty) trimmed,
+      if (trimmed.isNotEmpty && trimmed.length < 5) trimmed.padLeft(5, '0'),
+    };
+    return set.toList();
   }
 
   String? _nonEmpty(dynamic value) {

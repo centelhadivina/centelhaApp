@@ -163,21 +163,28 @@ class AuthRemoteDataSource {
       // Nunca grava em `usuarios_sistema` (exclusivo da Cláudia) nem força
       // upsert em `profiles` (gerenciado pelo trigger do sistema de consultas).
       if (response.session != null) {
+        final cpfDigits = CpfUtils.onlyDigits(member.cpf);
         try {
-          await _client
-              .from('cadastro')
-              .update({'E-MAIL': cleanEmail})
-              .eq('id', member.cadastroId);
-        } catch (_) {}
+          await _client.rpc(
+            'vincular_usuario_app',
+            params: {'p_cpf': cpfDigits},
+          );
+        } catch (_) {
+          try {
+            await _client
+                .from('cadastro')
+                .update({'E-MAIL': cleanEmail})
+                .eq('id', member.cadastroId);
+          } catch (_) {}
 
-        // Vincula na tabela dedicada do app (se criada via SQL de políticas)
-        try {
-          await _client.from('app_usuarios').insert({
-            'user_id': user.id,
-            'cadastro_id': member.cadastroId,
-            'numero_cadastro': member.numeroCadastro,
-          });
-        } catch (_) {}
+          try {
+            await _client.from('app_usuarios').insert({
+              'user_id': user.id,
+              'cadastro_id': member.cadastroId,
+              'numero_cadastro': member.numeroCadastro,
+            });
+          } catch (_) {}
+        }
       }
 
       return SignUpOutcome(

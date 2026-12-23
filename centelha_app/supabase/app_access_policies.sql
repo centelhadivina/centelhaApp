@@ -1,18 +1,35 @@
 -- =============================================================================
--- Separação de acesso: App Centelha x Sistema Cláudia
+-- Políticas completas de acesso: App Centelha x Sistema Cláudia
 -- =============================================================================
--- Regra:
--- 1) Quem tem login na Cláudia (`usuarios_sistema` ativo) consegue acessar seus
---    próprios dados no App normalmente.
--- 2) Quem cria login pelo App fica apenas em `auth.users` + `public.app_usuarios`
---    e NÃO entra em `usuarios_sistema`, portanto NÃO acessa a Cláudia.
+-- Regras garantidas:
+-- 1) Quem tem login na Cláudia (`usuarios_sistema` ativo) acessa seus próprios
+--    dados no App normalmente (e mantém acesso total conforme seu nível na Cláudia).
+-- 2) Quem cria login pelo App fica apenas em `auth.users` + `public.app_usuarios`,
+--    NÃO entra em `usuarios_sistema` e NÃO consegue acessar a Cláudia.
+-- 3) Corrige referências antigas de `cadastro_old`, restaura políticas de
+--    `membros_historico` e libera leitura/edição segura do PRÓPRIO registro
+--    em `cadastro`, `membros_historico`, `batismos`, `jogos_orixa`,
+--    `advertencias` e `consultas`.
 -- =============================================================================
 
--- =============================================================================
--- 0. RPC segura para busca de CPF na tela "Criar Usuário" (antes do login)
---    Mantém a tabela `cadastro` protegida contra leitura anônima direta,
---    retornando apenas os dados mínimos para confirmar o cadastro.
--- =============================================================================
+-- 0. Função utilitária para normalizar nº de cadastro (ignora espaços e zeros à esquerda)
+CREATE OR REPLACE FUNCTION public.normalizar_cadastro(p_valor text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN NULLIF(regexp_replace(COALESCE(p_valor, ''), '[^0-9]', '', 'g'), '') IS NULL
+      THEN NULL
+    ELSE COALESCE(
+      NULLIF(ltrim(regexp_replace(COALESCE(p_valor, ''), '[^0-9]', '', 'g'), '0'), ''),
+      '0'
+    )
+  END;
+$$;
+
+-- 1. RPC segura para busca de CPF na tela "Criar Usuário" (antes do login)
 CREATE OR REPLACE FUNCTION public.buscar_membro_por_cpf(p_cpf text)
 RETURNS TABLE (
   cadastro_id uuid,
@@ -34,7 +51,7 @@ BEGIN
     RETURN;
   END IF;
 
-  -- 1. Busca principal na tabela `public.cadastro`
+  -- Busca na tabela `public.cadastro` ATUAL (não `cadastro_old`)
   RETURN QUERY
   SELECT
     c.id AS cadastro_id,
@@ -54,7 +71,7 @@ BEGIN
     RETURN;
   END IF;
 
-  -- 2. Fallback na tabela `public.usuarios`
+  -- Fallback na tabela `public.usuarios`
   RETURN QUERY
   SELECT
     u.id AS cadastro_id,
@@ -75,15 +92,18 @@ $$;
 REVOKE ALL ON FUNCTION public.buscar_membro_por_cpf(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.buscar_membro_por_cpf(text) TO anon, authenticated;
 
--- =============================================================================
--- 1. Tabela dedicada de vínculo do App (completamente isolada da Cláudia)
+-- 2. Tabela dedicada de vínculo do App (corrige FK antiga de `cadastro_old`)
 CREATE TABLE IF NOT EXISTS public.app_usuarios (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  cadastro_id uuid REFERENCES public.cadastro(id) ON DELETE SET NULL,
+  cadastro_id uuid,
   numero_cadastro text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Remove eventual FK antiga que ficou presa em `cadastro_old`
+ALTER TABLE public.app_usuarios
+  DROP CONSTRAINT IF EXISTS app_usuarios_cadastro_id_fkey;
 
 ALTER TABLE public.app_usuarios ENABLE ROW LEVEL SECURITY;
 
@@ -104,19 +124,98 @@ WITH CHECK (
   AND EXISTS (
     SELECT 1
     FROM public.cadastro c
-    WHERE c."CADASTRO" = numero_cadastro
-      AND lower(c."E-MAIL") = lower(auth.jwt() ->> 'email')
+    WHERE public.normalizar_cadastro(c."CADASTRO") = public.normalizar_cadastro(numero_cadastro)
+      AND lower(COALESCE(c."E-MAIL", '')) = lower(auth.jwt() ->> 'email')
   )
 );
 
--- Sem política de UPDATE para `authenticated` em `app_usuarios`:
--- impede que um usuário altere seu próprio `numero_cadastro` para acessar
--- advertências ou consultas de outro membro (proteção contra IDOR/BOLA).
+-- Sem UPDATE em `app_usuarios` para evitar reatribuição de cadastro (anti-IDOR)
 DROP POLICY IF EXISTS "app_usuarios_update_own" ON public.app_usuarios;
 
--- 2. Função auxiliar para o App resolver o número de cadastro do próprio usuário
---    SEM alterar `get_user_nivel_permissao()` nem `get_user_numero_cadastro()`
---    (que continuam exclusivos da Cláudia via `usuarios_sistema`).
+-- 3. RPC segura para vincular o usuário autenticado do App ao seu CPF
+--    (funciona mesmo quando o e-mail precisou ser confirmado antes do 1º login
+--    ou quando `cadastro."E-MAIL"` ainda estava vazio no banco)
+CREATE OR REPLACE FUNCTION public.vincular_usuario_app(p_cpf text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_email text := lower(btrim(COALESCE(auth.jwt() ->> 'email', '')));
+  v_digits text := regexp_replace(COALESCE(p_cpf, ''), '\D', '', 'g');
+  v_trimmed text := ltrim(v_digits, '0');
+  v_existing text;
+  v_cad_id uuid;
+  v_num_cad text;
+  v_cad_email text;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  -- Se já existe vínculo para este usuário, apenas retorna
+  SELECT au.numero_cadastro
+  INTO v_existing
+  FROM public.app_usuarios au
+  WHERE au.user_id = v_uid
+  LIMIT 1;
+
+  IF v_existing IS NOT NULL THEN
+    RETURN v_existing;
+  END IF;
+
+  IF length(v_digits) <> 11 THEN
+    RETURN NULL;
+  END IF;
+
+  -- Localiza o cadastro atual pelo CPF
+  SELECT c.id, btrim(COALESCE(c."CADASTRO", '')), lower(btrim(COALESCE(c."E-MAIL", '')))
+  INTO v_cad_id, v_num_cad, v_cad_email
+  FROM public.cadastro c
+  WHERE regexp_replace(COALESCE(c."CPF", ''), '\D', '', 'g') = v_digits
+     OR (
+       v_trimmed <> ''
+       AND ltrim(regexp_replace(COALESCE(c."CPF", ''), '\D', '', 'g'), '0') = v_trimmed
+     )
+  LIMIT 1;
+
+  IF v_num_cad IS NULL OR v_num_cad = '' THEN
+    RETURN NULL;
+  END IF;
+
+  -- Impede vincular um cadastro já vinculado a outro usuário do app
+  IF EXISTS (
+    SELECT 1
+    FROM public.app_usuarios au
+    WHERE public.normalizar_cadastro(au.numero_cadastro) = public.normalizar_cadastro(v_num_cad)
+      AND au.user_id <> v_uid
+  ) THEN
+    RAISE EXCEPTION 'Este cadastro já está vinculado a outra conta.' USING ERRCODE = '42501';
+  END IF;
+
+  INSERT INTO public.app_usuarios (user_id, cadastro_id, numero_cadastro)
+  VALUES (v_uid, v_cad_id, v_num_cad)
+  ON CONFLICT (user_id) DO NOTHING;
+
+  -- Preenche o e-mail em `cadastro` se ainda estiver vazio
+  IF v_email <> '' AND (v_cad_email IS NULL OR v_cad_email = '') THEN
+    UPDATE public.cadastro
+    SET "E-MAIL" = v_email
+    WHERE id = v_cad_id;
+  END IF;
+
+  RETURN v_num_cad;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.vincular_usuario_app(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.vincular_usuario_app(text) TO authenticated;
+
+-- 4. Função auxiliar que resolve o número de cadastro do usuário autenticado
+--    (Cláudia OU App) apontando para a `public.cadastro` ATUAL.
+--    NÃO altera `get_user_nivel_permissao()` nem `get_user_numero_cadastro()`.
 CREATE OR REPLACE FUNCTION public.get_my_numero_cadastro()
 RETURNS text
 LANGUAGE sql
@@ -125,21 +224,21 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
   SELECT COALESCE(
-    -- Prioridade 1: usuário com login direto na Cláudia
-    (SELECT us.numero_cadastro::text
+    -- Prioridade 1: login direto na Cláudia (`usuarios_sistema` ativo)
+    (SELECT btrim(us.numero_cadastro::text)
      FROM public.usuarios_sistema us
-     WHERE lower(us.email) = lower(auth.jwt() ->> 'email')
+     WHERE lower(btrim(us.email)) = lower(btrim(auth.jwt() ->> 'email'))
        AND COALESCE(us.ativo, false)
      LIMIT 1),
-    -- Prioridade 2: usuário cadastrado pelo App
-    (SELECT au.numero_cadastro::text
+    -- Prioridade 2: vínculo dedicado do App (`app_usuarios`)
+    (SELECT btrim(au.numero_cadastro::text)
      FROM public.app_usuarios au
      WHERE au.user_id = (SELECT auth.uid())
      LIMIT 1),
-    -- Prioridade 3: e-mail do usuário autenticado presente na tabela cadastro
-    (SELECT c."CADASTRO"::text
+    -- Prioridade 3: e-mail do usuário autenticado batendo com `public.cadastro` atual
+    (SELECT btrim(c."CADASTRO"::text)
      FROM public.cadastro c
-     WHERE lower(c."E-MAIL") = lower(auth.jwt() ->> 'email')
+     WHERE lower(btrim(COALESCE(c."E-MAIL", ''))) = lower(btrim(auth.jwt() ->> 'email'))
      LIMIT 1)
   );
 $$;
@@ -147,25 +246,129 @@ $$;
 REVOKE ALL ON FUNCTION public.get_my_numero_cadastro() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_my_numero_cadastro() TO authenticated;
 
--- 3. Permitir que o próprio médium (seja login Cláudia ou login App) leia
---    SUAS próprias advertências e consultas no App, sem ver dados de terceiros.
+-- 5. Políticas RLS para o próprio médium (Cláudia ou App) em `cadastro`
+DROP POLICY IF EXISTS "cadastro_select_proprio_app" ON public.cadastro;
+CREATE POLICY "cadastro_select_proprio_app"
+ON public.cadastro
+FOR SELECT
+TO authenticated
+USING (
+  public.normalizar_cadastro("CADASTRO") IS NOT NULL
+  AND public.normalizar_cadastro("CADASTRO") = public.normalizar_cadastro(public.get_my_numero_cadastro())
+);
+
+DROP POLICY IF EXISTS "cadastro_update_proprio_app" ON public.cadastro;
+CREATE POLICY "cadastro_update_proprio_app"
+ON public.cadastro
+FOR UPDATE
+TO authenticated
+USING (
+  public.get_user_nivel_permissao() >= 2
+  OR (
+    public.normalizar_cadastro("CADASTRO") IS NOT NULL
+    AND public.normalizar_cadastro("CADASTRO") = public.normalizar_cadastro(public.get_my_numero_cadastro())
+  )
+)
+WITH CHECK (
+  public.get_user_nivel_permissao() >= 2
+  OR (
+    public.normalizar_cadastro("CADASTRO") IS NOT NULL
+    AND public.normalizar_cadastro("CADASTRO") = public.normalizar_cadastro(public.get_my_numero_cadastro())
+  )
+);
+
+-- 6. Políticas RLS em `membros_historico` (estava sem políticas!)
+--    Permite: equipe Cláudia (nível >= 2) + próprio médium (Cláudia ou App)
+DROP POLICY IF EXISTS "membros_historico_select_app_e_claudia" ON public.membros_historico;
+CREATE POLICY "membros_historico_select_app_e_claudia"
+ON public.membros_historico
+FOR SELECT
+TO authenticated
+USING (
+  public.get_user_nivel_permissao() >= 2
+  OR (
+    public.normalizar_cadastro(cadastro::text) IS NOT NULL
+    AND public.normalizar_cadastro(cadastro::text) = public.normalizar_cadastro(public.get_my_numero_cadastro())
+  )
+);
+
+DROP POLICY IF EXISTS "membros_historico_update_app_e_claudia" ON public.membros_historico;
+CREATE POLICY "membros_historico_update_app_e_claudia"
+ON public.membros_historico
+FOR UPDATE
+TO authenticated
+USING (
+  public.get_user_nivel_permissao() >= 2
+  OR (
+    public.normalizar_cadastro(cadastro::text) IS NOT NULL
+    AND public.normalizar_cadastro(cadastro::text) = public.normalizar_cadastro(public.get_my_numero_cadastro())
+  )
+)
+WITH CHECK (
+  public.get_user_nivel_permissao() >= 2
+  OR (
+    public.normalizar_cadastro(cadastro::text) IS NOT NULL
+    AND public.normalizar_cadastro(cadastro::text) = public.normalizar_cadastro(public.get_my_numero_cadastro())
+  )
+);
+
+DROP POLICY IF EXISTS "membros_historico_insert_claudia" ON public.membros_historico;
+CREATE POLICY "membros_historico_insert_claudia"
+ON public.membros_historico
+FOR INSERT
+TO authenticated
+WITH CHECK (public.get_user_nivel_permissao() >= 2);
+
+DROP POLICY IF EXISTS "membros_historico_delete_claudia" ON public.membros_historico;
+CREATE POLICY "membros_historico_delete_claudia"
+ON public.membros_historico
+FOR DELETE
+TO authenticated
+USING (public.get_user_nivel_permissao() >= 3);
+
+-- 7. Políticas SELECT do próprio médium em `batismos`, `jogos_orixa`, `advertencias` e `consultas`
+DROP POLICY IF EXISTS "batismos_select_proprio_app" ON public.batismos;
+CREATE POLICY "batismos_select_proprio_app"
+ON public.batismos
+FOR SELECT
+TO authenticated
+USING (
+  public.normalizar_cadastro(numero_cadastro::text) IS NOT NULL
+  AND public.normalizar_cadastro(numero_cadastro::text) = public.normalizar_cadastro(public.get_my_numero_cadastro())
+);
+
+DROP POLICY IF EXISTS "jogos_orixa_select_proprio_app" ON public.jogos_orixa;
+CREATE POLICY "jogos_orixa_select_proprio_app"
+ON public.jogos_orixa
+FOR SELECT
+TO authenticated
+USING (
+  public.normalizar_cadastro(numero_cadastro::text) IS NOT NULL
+  AND public.normalizar_cadastro(numero_cadastro::text) = public.normalizar_cadastro(public.get_my_numero_cadastro())
+);
+
 DROP POLICY IF EXISTS "advertencias_ler_proprias_app" ON public.advertencias;
 CREATE POLICY "advertencias_ler_proprias_app"
 ON public.advertencias
 FOR SELECT
 TO authenticated
-USING (cadastro = public.get_my_numero_cadastro());
+USING (
+  public.normalizar_cadastro(cadastro::text) IS NOT NULL
+  AND public.normalizar_cadastro(cadastro::text) = public.normalizar_cadastro(public.get_my_numero_cadastro())
+);
 
 DROP POLICY IF EXISTS "consultas_select_proprias_app" ON public.consultas;
 CREATE POLICY "consultas_select_proprias_app"
 ON public.consultas
 FOR SELECT
 TO authenticated
-USING (cadastro_consulente::text = public.get_my_numero_cadastro());
+USING (
+  public.normalizar_cadastro(cadastro_consulente::text) IS NOT NULL
+  AND public.normalizar_cadastro(cadastro_consulente::text) = public.normalizar_cadastro(public.get_my_numero_cadastro())
+);
 
--- 4. Blindagem extra na RPC `claudia_registrar_uso_assistente`:
---    exige que o usuário exista e esteja ativo em `usuarios_sistema` (nível 1..4),
---    impedindo que contas criadas só pelo App acionem a assistente Cláudia.
+-- 8. Blindagem extra na RPC `claudia_registrar_uso_assistente`:
+--    exige usuário ativo em `usuarios_sistema` (nível 1..4)
 CREATE OR REPLACE FUNCTION public.claudia_registrar_uso_assistente()
 RETURNS boolean
 LANGUAGE plpgsql
