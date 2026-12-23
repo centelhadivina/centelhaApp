@@ -331,11 +331,17 @@ class MemberRemoteDataSource {
       if (_nonEmpty(historicoRow?['terceiro_quarto_orixa']) != null)
         _nonEmpty(historicoRow?['terceiro_quarto_orixa'])!,
       if (_nonEmpty(historicoRow?['terceiro_quarto_orixa']) == null &&
-          _nonEmpty(usuarioRow?['terceiro_orixa']) != null)
-        _nonEmpty(usuarioRow?['terceiro_orixa'])!,
+          (_nonEmpty(historicoRow?['terceiro_orixa']) ??
+                  _nonEmpty(usuarioRow?['terceiro_orixa'])) !=
+              null)
+        (_nonEmpty(historicoRow?['terceiro_orixa']) ??
+            _nonEmpty(usuarioRow?['terceiro_orixa']))!,
       if (_nonEmpty(historicoRow?['terceiro_quarto_orixa']) == null &&
-          _nonEmpty(usuarioRow?['quarto_orixa']) != null)
-        _nonEmpty(usuarioRow?['quarto_orixa'])!,
+          (_nonEmpty(historicoRow?['quarto_orixa']) ??
+                  _nonEmpty(usuarioRow?['quarto_orixa'])) !=
+              null)
+        (_nonEmpty(historicoRow?['quarto_orixa']) ??
+            _nonEmpty(usuarioRow?['quarto_orixa']))!,
     ];
 
     final grauFita = _nonEmpty(historicoRow?['classificacao']) ??
@@ -349,19 +355,23 @@ class MemberRemoteDataSource {
         cadastroRow?['data_cadastro'] ??
             cadastroRow?['DATA_CADASTRO'] ??
             historicoRow?['inicio_estagio'] ??
+            historicoRow?['inicio_primeiro_estagio'] ??
             usuarioRow?['data_cadastro'],
       ),
       dataBatismo: AppDateUtils.parseFlexibleDate(
         historicoRow?['ritual_batismo'] ??
+            historicoRow?['data_batizado'] ??
             batismoRow?['data_batismo'] ??
             cadastroRow?['data_batismo'] ??
             cadastroRow?['DATA_BATISMO'] ??
             usuarioRow?['data_batismo'],
       ),
-      madrinha: _nonEmpty(batismoRow?['madrinha_nome']) ??
+      madrinha: _nonEmpty(historicoRow?['madrinha_batismo']) ??
+          _nonEmpty(batismoRow?['madrinha_nome']) ??
           _nonEmpty(cadastroRow?['MADRINHA']) ??
           _nonEmpty(usuarioRow?['madrinha_batismo']),
-      padrinho: _nonEmpty(batismoRow?['padrinho_nome']) ??
+      padrinho: _nonEmpty(historicoRow?['padrinho_batismo']) ??
+          _nonEmpty(batismoRow?['padrinho_nome']) ??
           _nonEmpty(cadastroRow?['PADRINHO']) ??
           _nonEmpty(usuarioRow?['padrinho_batismo']),
       primeiroOrixa: _nonEmpty(historicoRow?['primeiro_orixa']) ??
@@ -377,6 +387,7 @@ class MemberRemoteDataSource {
       outrosOrixas: outrosParts.isEmpty ? null : outrosParts.join(' / '),
       dataJogoOrixa: AppDateUtils.parseFlexibleDate(
         historicoRow?['jogo_orixa'] ??
+            historicoRow?['data_jogo_orixa'] ??
             jogoOrixaRow?['data_jogo'] ??
             usuarioRow?['data_jogo_orixa'],
       ),
@@ -400,7 +411,9 @@ class MemberRemoteDataSource {
       cargoLideranca: _nonEmpty(historicoRow?['cargo_lideranca']) ??
           _nonEmpty(usuarioRow?['cargo_lideranca']),
       dataCoroacao: AppDateUtils.parseFlexibleDate(
-        historicoRow?['coroacao_sacerdote'] ?? usuarioRow?['coroacao_sacerdote'],
+        historicoRow?['coroacao_sacerdote'] ??
+            historicoRow?['data_coroacao_sacerdote'] ??
+            usuarioRow?['coroacao_sacerdote'],
       ),
       gruposExtrasTrabalho: gruposTrabalhoExtras,
       gruposExtrasSocial: gruposSocialExtras,
