@@ -552,18 +552,27 @@ class MemberRemoteDataSource {
       },
     };
 
+    List<dynamic> updatedRows = const [];
     if ((updated.cadastroRowId ?? '').isNotEmpty) {
-      await _client
+      updatedRows = await _client
           .from('cadastro')
           .update(payload)
-          .eq('id', updated.cadastroRowId!);
+          .eq('id', updated.cadastroRowId!)
+          .select('id');
     } else if (updated.numeroCadastro.isNotEmpty) {
-      await _client
+      updatedRows = await _client
           .from('cadastro')
           .update(payload)
-          .eq('CADASTRO', updated.numeroCadastro);
+          .inFilter('CADASTRO', _cadastroVariants(updated.numeroCadastro))
+          .select('id');
     } else {
       throw Exception('Cadastro não localizado para atualização.');
+    }
+
+    if (updatedRows.isEmpty) {
+      throw Exception(
+        'Não foi possível salvar os dados pessoais (permissão UPDATE em cadastro não liberada no Supabase).',
+      );
     }
 
     // Best-effort sincroniza `usuarios` e `profiles`
@@ -636,45 +645,74 @@ class MemberRemoteDataSource {
     final cleanName = newGuideName.trim();
     var updatedAny = false;
 
-    // 1. Atualiza em `membros_historico` (principal)
+    // 1. Tenta primeiro via RPC dedicada `atualizar_guia_proprio` (segura e imune a bloqueios RLS)
     if (guide.columnKey != 'custom') {
-      if ((bundle.history.historicoRowId ?? '').isNotEmpty) {
-        await _client
-            .from('membros_historico')
-            .update({guide.columnKey: cleanName})
-            .eq('id', bundle.history.historicoRowId!);
-        updatedAny = true;
-      } else if (bundle.profile.numeroCadastro.isNotEmpty) {
-        await _client
-            .from('membros_historico')
-            .update({guide.columnKey: cleanName})
-            .eq('cadastro', bundle.profile.numeroCadastro);
-        updatedAny = true;
-      }
+      try {
+        final rpcRes = await _client.rpc(
+          'atualizar_guia_proprio',
+          params: {
+            'p_coluna': guide.columnKey,
+            'p_nome_guia': cleanName,
+          },
+        );
+        if (rpcRes == true) {
+          updatedAny = true;
+        }
+      } catch (_) {}
 
-      // 2. Sincroniza em `dados_mediunicos` se existir registro
-      if (bundle.profile.numeroCadastro.isNotEmpty) {
-        try {
-          await _client
-              .from('dados_mediunicos')
+      // 2. Fallback: UPDATE direto em `membros_historico` validando se alguma linha foi realmente alterada
+      if (!updatedAny) {
+        final variants = _cadastroVariants(bundle.profile.numeroCadastro);
+        List<dynamic> updatedRows = const [];
+
+        if ((bundle.history.historicoRowId ?? '').isNotEmpty) {
+          updatedRows = await _client
+              .from('membros_historico')
               .update({guide.columnKey: cleanName})
-              .eq('membro_id', bundle.profile.numeroCadastro);
-        } catch (_) {}
+              .eq('id', bundle.history.historicoRowId!)
+              .select('id');
+        }
+
+        if (updatedRows.isEmpty && variants.isNotEmpty) {
+          updatedRows = await _client
+              .from('membros_historico')
+              .update({guide.columnKey: cleanName})
+              .inFilter('cadastro', variants)
+              .select('id');
+        }
+
+        if (updatedRows.isNotEmpty) {
+          updatedAny = true;
+        }
+
+        // Sincroniza em `dados_mediunicos` se existir registro
+        if (variants.isNotEmpty) {
+          try {
+            await _client
+                .from('dados_mediunicos')
+                .update({guide.columnKey: cleanName})
+                .inFilter('membro_id', variants);
+          } catch (_) {}
+        }
       }
     }
 
     // 3. Atualiza em `guides` se vinculado
     if ((guide.guideTableId ?? '').isNotEmpty) {
-      await _client
+      final rows = await _client
           .from('guides')
           .update({'name': cleanName})
-          .eq('id', guide.guideTableId!);
-      updatedAny = true;
+          .eq('id', guide.guideTableId!)
+          .select('id');
+      if (rows.isNotEmpty) {
+        updatedAny = true;
+      }
     }
 
     if (!updatedAny) {
       throw Exception(
-        'Registro mediúnico não encontrado no Supabase para salvar o nome do guia.',
+        'Não foi possível gravar o nome do guia em membros_historico. '
+        'Verifique se a política UPDATE / RPC atualizar_guia_proprio foi aplicada no Supabase.',
       );
     }
   }

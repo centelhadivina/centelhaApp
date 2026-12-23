@@ -367,6 +367,63 @@ USING (
   AND public.normalizar_cadastro(cadastro_consulente::text) = public.normalizar_cadastro(public.get_my_numero_cadastro())
 );
 
+-- 7.5 RPC segura para o próprio médium atualizar o nome de um de seus 7 guias
+--     em `membros_historico` (e sincronizar `dados_mediunicos`), permitindo
+--     apenas as 7 colunas de guia sem risco de alterar outros campos.
+CREATE OR REPLACE FUNCTION public.atualizar_guia_proprio(
+  p_coluna text,
+  p_nome_guia text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_num_cad text;
+  v_norm_cad text;
+  v_clean text := btrim(COALESCE(p_nome_guia, ''));
+  v_count integer := 0;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_coluna NOT IN (
+    'nome_pr', 'nome_bai', 'nome_cab', 'nome_mar', 'nome_mal', 'nome_cig', 'nome_pv'
+  ) THEN
+    RAISE EXCEPTION 'Coluna de guia inválida: %', p_coluna USING ERRCODE = '22023';
+  END IF;
+
+  v_num_cad := public.get_my_numero_cadastro();
+  v_norm_cad := public.normalizar_cadastro(v_num_cad);
+
+  IF v_norm_cad IS NULL THEN
+    RAISE EXCEPTION 'Cadastro do usuário autenticado não encontrado.' USING ERRCODE = '42501';
+  END IF;
+
+  EXECUTE format(
+    'UPDATE public.membros_historico SET %I = $1, updated_at = now() WHERE public.normalizar_cadastro(cadastro::text) = $2',
+    p_coluna
+  )
+  USING v_clean, v_norm_cad;
+
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+
+  -- Sincroniza também em `dados_mediunicos` se existir registro
+  EXECUTE format(
+    'UPDATE public.dados_mediunicos SET %I = $1, updated_at = now() WHERE public.normalizar_cadastro(membro_id::text) = $2',
+    p_coluna
+  )
+  USING v_clean, v_norm_cad;
+
+  RETURN v_count > 0;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.atualizar_guia_proprio(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.atualizar_guia_proprio(text, text) TO authenticated;
+
 -- 8. Blindagem extra na RPC `claudia_registrar_uso_assistente`:
 --    exige usuário ativo em `usuarios_sistema` (nível 1..4)
 CREATE OR REPLACE FUNCTION public.claudia_registrar_uso_assistente()

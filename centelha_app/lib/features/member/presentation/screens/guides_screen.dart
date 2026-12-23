@@ -322,17 +322,33 @@ class GuidesScreen extends ConsumerWidget {
                             ),
                           ),
                           Container(
-                            width: 38,
-                            height: 38,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(12),
                               color: p.chipFill,
                               border: Border.all(color: p.glassBorder),
                             ),
-                            child: Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: p.textSecondary,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 16,
+                                  color: readable,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'Editar',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

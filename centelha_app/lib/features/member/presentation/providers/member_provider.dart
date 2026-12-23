@@ -37,7 +37,7 @@ class MemberActionController extends StateNotifier<AsyncValue<void>> {
     state = const AsyncLoading();
     try {
       await _ref.read(memberRepositoryProvider).updatePersonalProfile(updated);
-      _ref.invalidate(memberBundleProvider);
+      final _ = await _ref.refresh(memberBundleProvider.future);
       state = const AsyncData(null);
       return true;
     } catch (e, st) {
@@ -77,7 +77,7 @@ class MemberActionController extends StateNotifier<AsyncValue<void>> {
             guide: guide,
             newGuideName: newGuideName,
           );
-      _ref.invalidate(memberBundleProvider);
+      final _ = await _ref.refresh(memberBundleProvider.future);
       state = const AsyncData(null);
       return true;
     } catch (e, st) {
