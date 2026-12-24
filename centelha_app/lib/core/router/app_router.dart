@@ -11,6 +11,8 @@ import '../../features/help/presentation/screens/help_screen.dart';
 import '../../features/home/presentation/screens/main_shell_screen.dart';
 import '../../features/member/presentation/screens/edit_profile_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
+import '../../features/scales/presentation/screens/scales_screen.dart';
+import '../../features/scales/presentation/screens/swap_status_screen.dart';
 import '../../features/warnings/presentation/screens/warnings_screen.dart';
 import '../providers/supabase_provider.dart';
 
@@ -81,6 +83,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/notifications',
         builder: (_, _) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/escalas',
+        builder: (_, state) {
+          final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+          return ScalesScreen(initialTab: tab);
+        },
+      ),
+      GoRoute(
+        path: '/escalas/gerais',
+        builder: (_, _) => const ScalesScreen(initialTab: 1),
+      ),
+      GoRoute(
+        path: '/escalas/troca',
+        builder: (_, _) => const ScalesScreen(initialTab: 2),
+      ),
+      GoRoute(
+        path: '/escalas/status',
+        builder: (_, _) => const SwapStatusScreen(),
       ),
       GoRoute(
         path: '/help',

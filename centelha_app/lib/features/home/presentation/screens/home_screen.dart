@@ -9,6 +9,7 @@ import '../../../../core/widgets/ribbon_badge.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../member/presentation/providers/member_provider.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../scales/presentation/providers/scales_provider.dart';
 import '../../../warnings/presentation/providers/warnings_provider.dart';
 import '../../domain/entities/home_feed.dart';
 import '../providers/home_provider.dart';
@@ -36,6 +37,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final memberAsync = ref.watch(memberBundleProvider);
     final feedAsync = ref.watch(homeFeedProvider);
     final warningsAsync = ref.watch(warningsSummaryProvider);
+    final pendingSwaps = ref.watch(pendingReceivedSwapsProvider);
     final pushAsync = ref.watch(pushControllerProvider);
     final pushState = pushAsync.valueOrNull;
     final bannerDismissed = ref.watch(pushBannerDismissedProvider);
@@ -58,6 +60,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onRefresh: () async {
         ref.invalidate(memberBundleProvider);
         ref.invalidate(warningsSummaryProvider);
+        ref.invalidate(mySwapRequestsProvider);
         final _ = await ref.refresh(homeFeedProvider.future);
       },
       child: ListView(
@@ -226,6 +229,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
 
+          // Dynamic alert if user has pending scale swap requests to respond
+          if (pendingSwaps.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            GlassCard(
+              onTap: () => context.push('/escalas/status'),
+              accentColor: AppColors.rainbowCoral,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.swap_horiz_rounded,
+                    color: p.readableAccent(AppColors.rainbowCoral),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Você tem ${pendingSwaps.length} solicitação(ões) de troca de escala aguardando resposta. Toque para aceitar ou rejeitar.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: p.textMuted,
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           // Dynamic alert if user has active suspension/warnings
           if (warningsAsync.valueOrNull != null &&
               !warningsAsync.valueOrNull!.isEmpty) ...[
@@ -303,6 +339,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   label: 'Ajuda &\nWhatsApp',
                   color: AppColors.rainbowGreen,
                   onTap: () => context.push('/help'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          // Escalas Menus (Minhas Escalas, Escalas Gerais, Solicitar Troca)
+          const SectionHeader(
+            title: 'Escalas',
+            subtitle: 'Minhas escalas, escala geral e troca de escala',
+            accentColor: AppColors.rainbowIndigo,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _QuickShortcut(
+                  icon: Icons.event_note_rounded,
+                  label: 'Minhas\nEscalas',
+                  color: AppColors.rainbowBlue,
+                  onTap: () => context.push('/escalas?tab=0'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _QuickShortcut(
+                  icon: Icons.groups_rounded,
+                  label: 'Escalas\nGerais',
+                  color: AppColors.rainbowLilac,
+                  onTap: () => context.push('/escalas/gerais'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _QuickShortcut(
+                  icon: Icons.swap_horiz_rounded,
+                  label: 'Trocar\nEscala',
+                  color: AppColors.rainbowCoral,
+                  onTap: () => context.push('/escalas/troca'),
                 ),
               ),
             ],

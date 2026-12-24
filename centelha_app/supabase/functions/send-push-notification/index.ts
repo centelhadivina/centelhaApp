@@ -12,9 +12,10 @@ interface SendPushRequest {
   title?: string;
   body?: string;
   route?: string;
-  category?: "aviso" | "festa" | "curso" | "advertencia" | "geral";
-  target_type?: "all" | "nucleo" | "cadastro" | "self_test";
+  category?: "aviso" | "festa" | "curso" | "advertencia" | "escala" | "geral";
+  target_type?: "all" | "nucleo" | "cadastro" | "self_test" | "scale_swap";
   target_value?: string | null;
+  swap_id?: string | null;
 }
 
 interface SubscriptionRow {
@@ -92,8 +93,9 @@ Deno.serve(async (req: Request) => {
     const category = body.category ?? "aviso";
     const targetType = body.target_type ?? "all";
     const rawTargetValue = (body.target_value ?? "").trim();
+    const swapId = (body.swap_id ?? "").trim();
 
-    if (!title || !message) {
+    if (targetType !== "scale_swap" && (!title || !message)) {
       return jsonResponse(
         { error: "Informe título e mensagem para enviar a notificação." },
         400,
@@ -108,6 +110,140 @@ Deno.serve(async (req: Request) => {
     }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
+
+    // Modo dedicado para Web Push de troca de escala (validado pelos participantes da troca)
+    if (targetType === "scale_swap") {
+      if (!swapId) {
+        return jsonResponse({ error: "swap_id obrigatório." }, 400);
+      }
+
+      const { data: swapRow, error: swapErr } = await adminClient
+        .from("trocas_escala")
+        .select("*")
+        .eq("id", swapId)
+        .maybeSingle();
+
+      if (swapErr || !swapRow) {
+        return jsonResponse({ error: "Troca de escala não encontrada." }, 404);
+      }
+
+      const { data: myCadData } = await userClient.rpc("get_my_numero_cadastro");
+      const myNorm = String(myCadData ?? "").replace(/\D/g, "").replace(/^0+/, "");
+      const solNorm = String(swapRow.solicitante_cadastro ?? "").replace(/\D/g, "").replace(/^0+/, "");
+      const subNorm = String(swapRow.substituto_cadastro ?? "").replace(/\D/g, "").replace(/^0+/, "");
+
+      const isParticipant =
+        swapRow.solicitante_user_id === user.id ||
+        swapRow.respondido_por === user.id ||
+        (myNorm !== "" && (myNorm === solNorm || myNorm === subNorm));
+
+      if (!isParticipant) {
+        return jsonResponse(
+          { error: "Apenas participantes da troca podem disparar este aviso." },
+          403,
+        );
+      }
+
+      const dataParts = String(swapRow.data_escala ?? "").split("-");
+      const dataBr = dataParts.length === 3
+        ? `${dataParts[2]}/${dataParts[1]}/${dataParts[0]}`
+        : String(swapRow.data_escala ?? "");
+
+      let pushTitle = "Solicitação de Troca de Escala";
+      let pushBody =
+        `${swapRow.solicitante_nome} solicitou troca de escala com você para o dia ${dataBr}. Toque para aceitar ou rejeitar.`;
+      let targetCadastros: string[] = [String(swapRow.substituto_cadastro ?? "")];
+
+      if (swapRow.status === "aceita") {
+        pushTitle = "Troca de Escala Confirmada";
+        pushBody =
+          `${swapRow.substituto_nome} aceitou a troca de escala com ${swapRow.solicitante_nome} para o dia ${dataBr}.`;
+        const { data: destRows } = await adminClient.rpc(
+          "listar_destinatarios_confirmacao_troca",
+          {
+            p_solicitante_cadastro: swapRow.solicitante_cadastro,
+            p_substituto_cadastro: swapRow.substituto_cadastro,
+          },
+        );
+        targetCadastros = (destRows ?? []).map((r: { numero_cadastro: string }) =>
+          String(r.numero_cadastro ?? "")
+        );
+      } else if (swapRow.status === "rejeitada") {
+        pushTitle = "Troca de Escala Recusada";
+        pushBody =
+          `${swapRow.substituto_nome} não pôde aceitar sua troca de escala do dia ${dataBr}.`;
+        targetCadastros = [String(swapRow.solicitante_cadastro ?? "")];
+      }
+
+      const targetNormSet = new Set(
+        targetCadastros
+          .map((c) => c.replace(/\D/g, "").replace(/^0+/, ""))
+          .filter((c) => c.length > 0),
+      );
+
+      const { data: allSubs } = await adminClient
+        .from("app_push_subscriptions")
+        .select("id, endpoint, p256dh, auth, numero_cadastro")
+        .eq("active", true);
+
+      const matchedSubs = (allSubs ?? []).filter((s: { numero_cadastro: string | null }) => {
+        const norm = String(s.numero_cadastro ?? "").replace(/\D/g, "").replace(/^0+/, "");
+        return norm.length > 0 && targetNormSet.has(norm);
+      }) as SubscriptionRow[];
+
+      const vapid: VapidConfig = {
+        subject: vapidSubject,
+        publicKey: vapidPublicKey,
+        privateKey: vapidPrivateKey,
+      };
+      const payloadJson = JSON.stringify({
+        title: pushTitle,
+        body: pushBody,
+        route: "/escalas/status",
+        category: "escala",
+        tag: `centelha-escala-${swapId}-${swapRow.status}`,
+      });
+
+      let sentCount = 0;
+      let failedCount = 0;
+      const staleIds: string[] = [];
+
+      for (const sub of matchedSubs) {
+        try {
+          const res = await sendWebPush(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            payloadJson,
+            vapid,
+          );
+          if (res.ok) {
+            sentCount++;
+          } else {
+            failedCount++;
+            if (res.gone) staleIds.push(sub.id);
+          }
+        } catch {
+          failedCount++;
+        }
+      }
+
+      if (staleIds.length > 0) {
+        await adminClient
+          .from("app_push_subscriptions")
+          .delete()
+          .in("id", staleIds);
+      }
+
+      return jsonResponse({
+        success: true,
+        total_targets: matchedSubs.length,
+        sent_count: sentCount,
+        failed_count: failedCount,
+        cleaned_stale: staleIds.length,
+      });
+    }
 
     // Qualquer médium autenticado pode disparar `self_test` para seus próprios dispositivos;
     // envios em massa exigem usuário ativo em `usuarios_sistema` que seja Admin (nível 4)

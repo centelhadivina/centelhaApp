@@ -2,6 +2,7 @@ import 'package:centelha_app/core/utils/cpf_utils.dart';
 import 'package:centelha_app/core/utils/date_utils.dart';
 import 'package:centelha_app/core/utils/member_status_utils.dart';
 import 'package:centelha_app/core/utils/ribbon_utils.dart';
+import 'package:centelha_app/features/scales/domain/entities/scale_swap_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -72,6 +73,26 @@ void main() {
       expect(MemberStatusUtils.isAllowed('AFASTADO'), isFalse);
       expect(MemberStatusUtils.isAllowed(null), isFalse);
       expect(MemberStatusUtils.isAllowed(''), isFalse);
+    });
+  });
+
+  group('ScaleSwapRequest', () {
+    test('matches requester and substitute ignoring leading zeros', () {
+      final swap = ScaleSwapRequest(
+        id: '1',
+        solicitanteCadastro: '02284',
+        solicitanteNome: 'Maria',
+        substitutoCadastro: '00412',
+        substitutoNome: 'João',
+        dataEscala: DateTime(2026, 12, 26),
+        status: ScaleSwapStatus.pendente,
+      );
+
+      expect(swap.isSentBy('2284'), isTrue);
+      expect(swap.isSentBy('02284'), isTrue);
+      expect(swap.isReceivedBy('412'), isTrue);
+      expect(swap.isReceivedBy('00412'), isTrue);
+      expect(swap.isReceivedBy('2284'), isFalse);
     });
   });
 }

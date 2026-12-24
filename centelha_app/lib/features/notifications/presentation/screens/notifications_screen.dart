@@ -10,6 +10,8 @@ import '../../../../core/widgets/glass_text_field.dart';
 import '../../../../core/widgets/rainbow_button.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/theme_toggle_button.dart';
+import '../../../scales/presentation/providers/scales_provider.dart';
+import '../../../scales/presentation/widgets/pending_swap_requests_section.dart';
 import '../../domain/entities/push_models.dart';
 import '../providers/notifications_provider.dart';
 
@@ -188,11 +190,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             onRefresh: () async {
               await ref.read(pushControllerProvider.notifier).refreshState();
               ref.invalidate(pushAdminStatsProvider);
+              ref.invalidate(mySwapRequestsProvider);
               final _ = await ref.refresh(appNotificationsListProvider.future);
             },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 42),
               children: [
+                const PendingSwapRequestsSection(),
+                if (ref.watch(pendingReceivedSwapsProvider).isNotEmpty)
+                  const SizedBox(height: 16),
                 _DeviceStatusCard(
                   pushAsync: pushAsync,
                   sendingServerTest: _sendingServerTest,
@@ -920,6 +926,9 @@ class _NotificationHistoryCard extends StatelessWidget {
 
     return GlassCard(
       accentColor: accent,
+      onTap: item.route == '/escalas/status' || item.category == 'escala'
+          ? () => context.push('/escalas/status')
+          : null,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1002,6 +1011,12 @@ class _NotificationHistoryCard extends StatelessWidget {
           AppColors.rainbowCoral,
           Icons.warning_amber_rounded,
           'Advertência'
+        );
+      case 'escala':
+        return (
+          AppColors.rainbowCoral,
+          Icons.swap_horiz_rounded,
+          'Escala'
         );
       case 'geral':
         return (

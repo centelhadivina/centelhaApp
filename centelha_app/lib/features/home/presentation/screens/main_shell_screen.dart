@@ -18,6 +18,7 @@ import '../../../member/presentation/screens/guides_screen.dart';
 import '../../../member/presentation/screens/profile_screen.dart';
 import '../../../member/presentation/screens/spiritual_history_screen.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
+import '../../../scales/presentation/providers/scales_provider.dart';
 import 'home_screen.dart';
 
 class _NavDestination {
@@ -130,6 +131,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
     }
 
     final pushState = ref.watch(pushControllerProvider).valueOrNull;
+    final pendingSwapsCount = ref.watch(pendingReceivedSwapsProvider).length;
     final showGuidesTab = member?.canAccessGuides ?? false;
 
     final destinations = <_NavDestination>[
@@ -216,7 +218,30 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                       : p.readableAccent(AppColors.rainbowBlue),
                   size: 22,
                 ),
-                if (pushState != null &&
+                if (pendingSwapsCount > 0)
+                  Positioned(
+                    right: -5,
+                    top: -5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4.5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: AppColors.danger,
+                      ),
+                      child: Text(
+                        '$pendingSwapsCount',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  )
+                else if (pushState != null &&
                     !pushState.isEnabled &&
                     (pushState.supported || pushState.needsIosInstall))
                   Positioned(
